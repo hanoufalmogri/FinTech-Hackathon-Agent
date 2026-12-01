@@ -1,0 +1,105 @@
+{
+  "version": "official-2026-12-01-v1",
+  "source": {
+    "filename": "barqxDal_Hackathon_Tracks_and_Challenges 23.14.53.pdf",
+    "sha256": "963e7fcc272930539db7a564127a63887d6166ee85b28c05043a13c43bef9cb4"
+  },
+  "constraints": [
+    "Real customer data will not be shared. Use public or synthetic data.",
+    "Challenges describe problems, not required solutions. Suggested datasets are examples, not mandatory choices."
+  ],
+  "tracks": [
+    {
+      "number": 1,
+      "name": "Smart Customer Experience",
+      "slug": "smart-customer-experience",
+      "arabic": "تجربة العملاء الذكية"
+    },
+    {
+      "number": 2,
+      "name": "Operational Efficiency",
+      "slug": "operational-efficiency",
+      "arabic": "الكفاءة التشغيلية"
+    },
+    {
+      "number": 3,
+      "name": "Data-Driven Growth",
+      "slug": "data-driven-growth",
+      "arabic": "النمو المبني على البيانات"
+    }
+  ],
+  "challenges": [
+    {
+      "code": "1.1",
+      "track": 1,
+      "title": "Money 101",
+      "problem": "Many customers, especially young first-time account holders, were never taught the basics of budgeting, saving or how credit works. They make financial decisions with little confidence, and generic advice doesn't stick.",
+      "question": "How might we help customers build real financial knowledge in a way that's engaging and matches their level?",
+      "suggestedData": "Public financial education content (e.g. SAMA and other public awareness material); no customer data needed."
+    },
+    {
+      "code": "1.2",
+      "track": 1,
+      "title": "Beyond Demographics",
+      "problem": "Customers are usually grouped by age, city or account balance, but two customers with the same profile can use their money in completely different ways. One sends money home every payday, another spends mostly online on weekends, another barely uses the app after sign-up. Treating them as the same customer leads to generic products, generic campaigns and missed opportunities.",
+      "question": "How might we discover the natural groups our customers fall into based on how they actually transact, and describe each group clearly enough that teams can act on it?",
+      "suggestedData": "Public transaction datasets with customer-level history, such as the Bank Customer Segmentation dataset (1M+ transactions) on Kaggle or the Czech bank financial dataset (PKDD'99), which includes real anonymized accounts, transactions and loans."
+    },
+    {
+      "code": "1.3",
+      "track": 1,
+      "title": "The Right Moment",
+      "problem": "Customers receive messages from the app at times that don't suit them: during work, late at night, or right after they've already acted. Messages get ignored, notifications get muted, and important information is missed. The same message sent at the right moment could be welcome instead of annoying.",
+      "question": "How might we reach each customer at the moment they're most likely to engage, without overwhelming them?",
+      "suggestedData": "Public app-engagement and marketing-response datasets (e.g. on Kaggle), or a synthetic event log of app opens and message responses with realistic daily and weekly patterns (prayer times, work hours, weekends, Ramadan)."
+    },
+    {
+      "code": "2.1",
+      "track": 2,
+      "title": "Hearing the Customer",
+      "problem": "Customer complaints and feedback are scattered across app store reviews and social media, in Arabic and English. Teams rarely get a clear view of what frustrates users most, so the loudest complaint wins rather than the most common one.",
+      "question": "How might we turn scattered customer feedback into clear priorities each team can act on?",
+      "suggestedData": "Real public data, such as Google Play and App Store reviews of Saudi fintech and banking apps."
+    },
+    {
+      "code": "2.2",
+      "track": 2,
+      "title": "What If?",
+      "problem": "Every policy change is a bet. Raising or lowering remittance fees, changing cashback rules or adjusting transfer limits can shift how thousands of customers behave, but the real impact only shows up after launch. By then a bad decision has already cost revenue or customers, and a good one may have been rolled out too cautiously to matter. Customers also don't react alone: they compare options, follow friends and family, and switch providers when something feels unfair.",
+      "question": "How might we test the impact of policy and pricing changes on customer behavior and key metrics before they go live?",
+      "suggestedData": "Real public data to build and calibrate a virtual customer population, such as the World Bank Remittance Prices Worldwide dataset (fees by corridor, including routes from Saudi Arabia), SAMA's published statistics on remittance outflows, and public transaction datasets for spending patterns."
+    },
+    {
+      "code": "2.3",
+      "track": 2,
+      "title": "On the Map",
+      "problem": "Marketing campaigns are often launched city-wide, and merchant partnerships are chosen without a clear picture of where customers actually spend. Budget gets spread across areas with little activity, while the real hotspots and the merchants customers love most are missed.",
+      "question": "How might we find the hotspots and the merchants worth targeting, so every campaign and partnership lands where it matters most?",
+      "suggestedData": "OpenStreetMap points of interest for Saudi cities, public population and district data (e.g. GASTAT open data), and public geo-located transaction datasets (e.g. the Olist e-commerce dataset on Kaggle)."
+    },
+    {
+      "code": "3.1",
+      "track": 3,
+      "title": "One Size Fits None",
+      "problem": "Products are offered to every customer in the same way, regardless of their needs. Customers get offers that don't fit them, conversion stays low, and too many irrelevant offers feel like spam.",
+      "question": "How might we offer each customer the product that's actually relevant to them?",
+      "suggestedData": "Kaggle Santander Product Recommendation dataset."
+    },
+    {
+      "code": "3.2",
+      "track": 3,
+      "title": "Growing With Our Merchants",
+      "problem": "Small merchants have little visibility into their own business: when they're busiest, who their repeat customers are, or what next month might look like. Without that insight, they struggle to grow.",
+      "question": "How might we help merchants understand and grow their business through their own data?",
+      "suggestedData": "Online Retail II dataset (UCI / Kaggle) or similar retail transaction data."
+    },
+    {
+      "code": "3.3",
+      "track": 3,
+      "title": "Rewards That Matter",
+      "problem": "Cashback and promotions are often spread too thin or given to customers who would have spent anyway. The budget gets used up, but behavior doesn't change.",
+      "question": "How might we make sure every reward actually changes customer behavior?",
+      "suggestedData": "Public uplift-modeling datasets (e.g. Hillstrom email campaign, Criteo Uplift)."
+    }
+  ]
+}

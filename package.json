@@ -1,0 +1,29 @@
+{
+  "name": "dal-barq-team-evaluator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "evaluate": "node --env-file-if-exists=.env src/cli.ts evaluate",
+    "export": "node --env-file-if-exists=.env src/cli.ts export",
+    "analyze": "node src/cli.ts analyze",
+    "delete-team": "node --env-file-if-exists=.env src/cli.ts delete-team",
+    "prune": "node --env-file-if-exists=.env src/cli.ts prune",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "calibrate": "node --env-file-if-exists=.env src/cli.ts calibrate",
+    "compare": "node --env-file-if-exists=.env src/cli.ts compare"
+  },
+  "dependencies": {
+    "csv-parse": "^6.1.0",
+    "pdf-parse": "2.4.5",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

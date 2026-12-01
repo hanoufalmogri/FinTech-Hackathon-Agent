@@ -1,0 +1,10 @@
+import {mkdir,writeFile,readFile,readdir,rm,lstat} from 'node:fs/promises';
+import {join,resolve,relative} from 'node:path';
+export async function privateDir(path:string){await mkdir(path,{recursive:true,mode:0o700});const s=await lstat(path);if(s.isSymbolicLink()||(s.mode&0o077)!==0)throw Error('Data directory must be private (permissions 700), not a symbolic link');}
+export async function save(path:string,data:unknown){await writeFile(path,JSON.stringify(data,null,2)+'\n',{mode:0o600,flag:'wx'});}
+export async function load(file:string){return JSON.parse(await readFile(file,'utf8'));}
+export function safeDataDir(value:string){const path=resolve(value);const project=resolve('.');if(path===project||relative(path,project)===''||relative(path,project).split('/')[0]!=='..')throw Error('DATA_DIR cannot be the project directory or its ancestor');if(path.includes('/barq-hackahon'))throw Error('DATA_DIR cannot be inside the website');return path;}
+export async function runFolders(data:string){await privateDir(data);return (await readdir(data,{withFileTypes:true})).filter(x=>x.isDirectory()&&/^run-[a-f0-9-]+$/.test(x.name)).map(x=>join(data,x.name));}
+export async function removeTeam(data:string,code:string){let count=0;for(const run of await runFolders(data)){const meta=await load(join(run,'metadata.json'));for(const [alias,original] of Object.entries(meta.mapping)){if(original!==code)continue;await rm(join(run,alias),{recursive:true,force:true});delete meta.mapping[alias];count++;}await writeFile(join(run,'metadata.json'),JSON.stringify(meta,null,2)+'\n',{mode:0o600});}return count;}
+export async function prune(data:string){let count=0;for(const run of await runFolders(data)){const meta=await load(join(run,'metadata.json'));if(Date.parse(meta.expiresAt)<=Date.now()){await rm(run,{recursive:true});count++;}}return count;}
+export function csvCell(value:unknown){let s=value==null?'':String(value);if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}

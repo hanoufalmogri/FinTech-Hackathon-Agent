@@ -1,0 +1,71 @@
+{
+  "version": "draft-v2",
+  "approved": false,
+  "criteria": [
+    {
+      "id": "execution",
+      "label": "Demonstrated execution",
+      "definition": "Specific personal contributions to relevant past work.",
+      "weight": null,
+      "anchors": [
+        "Described work explicitly shows no relevant personal contribution.",
+        "A limited concrete contribution is described.",
+        "A relevant contribution and result are described.",
+        "Relevant implementation or analytical work includes a difficulty and resolution.",
+        "Substantial relevant contribution includes concrete testing and outcomes."
+      ]
+    },
+    {
+      "id": "problem",
+      "label": "Track and challenge relevance",
+      "definition": "How directly the proposed idea addresses the selected official challenge and intended user problem; no reward for keyword overlap or technical complexity.",
+      "weight": null,
+      "anchors": [
+        "The proposal clearly addresses an unrelated problem.",
+        "Only a superficial connection or shared terminology is evident.",
+        "The proposal fits the broad track but its contribution to the selected challenge is unclear.",
+        "The proposed approach directly addresses the selected challenge and identifies its intended user.",
+        "The proposal directly addresses the selected challenge and explains how its approach improves a relevant outcome."
+      ]
+    },
+    {
+      "id": "feasibility",
+      "label": "Prototype feasibility",
+      "definition": "A manageable planned deliverable and testing approach, not past achievements.",
+      "weight": null,
+      "anchors": [
+        "Plan explicitly depends on unavailable resources with no alternative.",
+        "Deliverable is described but very broad.",
+        "A bounded prototype function is described.",
+        "Bounded deliverable, dependencies and a concrete test are described.",
+        "A focused deliverable includes test criteria and a fallback for key risks."
+      ]
+    },
+    {
+      "id": "data_ai",
+      "label": "Data and AI approach",
+      "definition": "A suitable AI task and public or synthetic data plan.",
+      "weight": null,
+      "anchors": [
+        "Approach explicitly requires prohibited customer data with no alternative.",
+        "An AI task or data type is described, but not their connection.",
+        "AI task and relevant permitted data type are described.",
+        "Clear task, permitted data approach and plausible validation.",
+        "Coherent task, accessible data plan, validation and limitations."
+      ]
+    },
+    {
+      "id": "coverage",
+      "label": "Team coverage",
+      "definition": "Responsibilities and combined capabilities relative to the proposed work.",
+      "weight": null,
+      "anchors": [
+        "Stated responsibilities explicitly leave essential work unassigned without a plan.",
+        "Some responsibilities are identified.",
+        "Core responsibilities have proposed owners.",
+        "Relevant member evidence supports coverage and testing responsibility.",
+        "Clear coverage supported by evidence, coordination and a realistic gap-management plan."
+      ]
+    }
+  ]
+}

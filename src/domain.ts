@@ -1,0 +1,17 @@
+import {z} from 'zod';
+export const Criterion=z.object({id:z.string().regex(/^[a-z_]+$/),label:z.string().min(1),definition:z.string().min(1),weight:z.number().positive().max(100).nullable(),anchors:z.array(z.string().min(1)).length(5)}).strict();
+export const Rubric=z.object({version:z.string().min(1),approved:z.boolean(),criteria:z.array(Criterion).min(1)}).strict().superRefine((r,c)=>{if(new Set(r.criteria.map(x=>x.id)).size!==r.criteria.length)c.addIssue({code:'custom',message:'Duplicate criterion'});if(r.approved&&(r.criteria.some(x=>x.weight===null)||Math.abs(r.criteria.reduce((s,x)=>s+(x.weight||0),0)-100)>1e-8))c.addIssue({code:'custom',message:'Approved weights must sum to 100'});});
+export type RubricType=z.infer<typeof Rubric>;
+export type Source={id:string;member:string|null;field:string;text:string;kind:'application'|'cv'|'github'};
+export type Team={code:string;alias:string;members:{alias:string;email:string}[];identities:string[];sources:Source[];warnings:string[];formVersion:string};
+export const ModelReport=z.object({summary:z.string().min(1).max(2500),challengeFit:z.object({selectedChallenge:z.string().nullable(),question:z.string().nullable(),status:z.enum(['aligned','partial','misaligned','needs_clarification']),reason:z.string().min(1).max(1500),evidenceIds:z.array(z.string()),alternativeChallenge:z.string().nullable(),alternativeReason:z.string().max(1000)}).strict().optional(),evidence:z.array(z.object({id:z.string().regex(/^E\d+$/),source:z.string(),quote:z.string().min(5).max(800),interpretation:z.string().max(800),basis:z.literal('self_reported').optional()}).strict()).max(30),ratings:z.array(z.object({criterion:z.string(),rating:z.number().int().min(0).max(4).nullable(),reason:z.string().min(1).max(1000),evidenceIds:z.array(z.string()).max(30),anchor:z.string().nullable().optional(),support:z.string().min(1).max(1500).optional(),missing:z.array(z.string().max(600)).max(10).optional(),contradictions:z.array(z.string().max(600)).max(10).optional()}).strict()),unknowns:z.array(z.string().max(600)).max(15),questions:z.array(z.string().max(600)).max(10)}).strict();
+export type Assessment=z.infer<typeof ModelReport>;
+export function validateReport(raw:unknown,sources:Source[],rubric:RubricType,evidenceOnly:boolean):Assessment{
+ const r=ModelReport.parse(raw);const ids=new Set<string>();
+ for(const e of r.evidence){if(ids.has(e.id))throw Error('Duplicate evidence ID');ids.add(e.id);const source=sources.find(s=>s.id===e.source);if(!source?.text.includes(e.quote))throw Error('Unsupported evidence quotation');}
+ if(evidenceOnly&&r.ratings.length)throw Error('Evidence-only report contains ratings');
+ if(!evidenceOnly){if(r.ratings.length!==rubric.criteria.length||new Set(r.ratings.map(x=>x.criterion)).size!==r.ratings.length||r.ratings.some(x=>!rubric.criteria.some(c=>c.id===x.criterion)))throw Error('Criterion set mismatch');}
+ for(const rating of r.ratings){if(rating.evidenceIds.some(id=>!ids.has(id)))throw Error('Unknown evidence reference');if(rating.rating!==null&&!rating.evidenceIds.length)throw Error('Rating without evidence');}
+ return r;
+}
+export function score(r:Assessment,rubric:RubricType){if(!rubric.approved||r.ratings.length!==rubric.criteria.length||r.ratings.some(x=>x.rating===null))return null;return Math.round(rubric.criteria.reduce((total,c)=>{const rating=r.ratings.find(x=>x.criterion===c.id);if(!rating||rating.rating===null)throw Error('Missing criterion');return total+c.weight!*rating.rating/4;},0)*100)/100;}
