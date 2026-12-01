@@ -6,6 +6,38 @@ It turns team applications and optional supporting material into traceable crite
 
 **Project status: runnable CLI MVP.** CSV import, privacy masking and request gating, local PDF extraction, optional public GitHub README retrieval, one-call model integration, validated reports, deterministic scoring, CSV export, retention/deletion commands and statistical calibration tools are implemented. Tested with synthetic data and a mocked provider. No live model or real applicant data has been used. Criteria and weights remain unapproved; the default is evidence-only reporting.
 
+## Challenge-grounded evaluation (v2)
+
+The evaluator now loads `config/challenges.json`, containing all nine official challenge descriptions from the supplied **Tracks and Challenges** PDF. The catalog records its source filename and SHA-256 hash. It includes the actual problem, official question, suggested data and the no-real-customer-data constraint. Suggested datasets remain examples, never requirements.
+
+Every v2 model request includes this catalog, selected track and primary/secondary challenges. Unknown codes or a track/challenge mismatch require clarification. The report must quote the exact official question and cite application idea/plan evidence for an alignment assessment. A suggested alternative challenge is advisory and never changes the application's selection.
+
+Numeric criterion ratings must include the exact selected anchor, a concise evidence-to-anchor explanation, missing information and contradictions. Unknown evidence remains null. Relevance ratings must be consistent with alignment status. Current application, CV and README sources are labeled self-reported; they cannot establish independently verified results. These checks establish structural consistency, not that an interpretation is correct.
+
+The relevance criterion has been made explicit in `draft-v2`. All weights remain unset and `approved` remains false. Default evidence-only reports include challenge alignment but no numeric total. The normal workflow still uses one model call; a skeptical second reviewer is deferred until baseline human comparisons show a need.
+
+### Human-reference benchmark workflow
+
+After generating a v2 live report run, create a reference template locally (use restricted permissions for redirected output):
+
+```sh
+umask 077
+npm run --silent benchmark-init -- --input data/run-YOUR-RUN-ID > data/benchmark.json
+```
+
+The template contains report paths and aliases, not names. Organizers fill `expectedFit`, optional criterion `ratings`, and `referenceRationale` from independent human review. Keep original reviewer worksheets as well as any adjudicated reference. Assign `split` to `calibration` or `holdout` before tuning, and put all variants of the same team in the same `family`. Set `equivalenceReviewed` only after confirming that a language/style variant preserves the relevant meaning. Keep `referenceStatus` as `draft` until references are finalized.
+
+```sh
+npm run benchmark -- --input data/benchmark.json --split calibration
+npm run benchmark -- --input data/benchmark.json --split holdout
+```
+
+Holdout evaluation requires `referenceStatus: human_reviewed`. It must not become a prompt-tuning set. The offline command makes no model calls. It validates report/context versions and evidence structure, reports invalid cases separately, computes challenge-fit confusion counts, compares numeric criteria when available and measures differences between reviewed variants. Intervals are suppressed when team-family variants would violate independent-team assumptions. A high agreement rate on a handful of valid cases is not proof of reliability; always inspect failed cases and sample coverage.
+
+Demo reports are deliberately rejected as accuracy evidence. The synthetic benchmark tests verify the harness only. No human-rated benchmark dataset, live accuracy result, or approved few-shot teaching examples exist yet. Organizer-approved teaching examples should come only from the calibration split, not held-out cases.
+
+A saved benchmark template or exported comparison is a separate artifact; delete it separately when removing applicant-derived data. The commands do not execute remote content or send applicant material anywhere.
+
 ## Run it now
 
 Requires Node.js 24+. Open this folder itself in VS Code. There is no web server and no port conflict with the existing website.

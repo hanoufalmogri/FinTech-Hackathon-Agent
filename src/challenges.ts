@@ -40,5 +40,6 @@ export function validateGrounding(report:Assessment,sources:Source[],rubric:Rubr
   if(r.rating===null){if(r.anchor!==null||!r.missing?.length)throw Error('Unrated criterion requires a missing-evidence explanation');}
   else {if(r.anchor!==c.anchors[r.rating])throw Error('Rating does not match selected anchor');if(!r.support||!r.missing||!r.contradictions)throw Error('Incomplete criterion assessment');}
   if(r.criterion==='problem'&&fit.status==='needs_clarification'&&r.rating!==null)throw Error('Unclear relevance must not have a numeric rating');
+  if(r.criterion==='problem'&&r.rating!==null){if(fit.status==='misaligned'&&r.rating>1)throw Error('Relevance rating contradicts misalignment');if(fit.status==='partial'&&r.rating>2)throw Error('Relevance rating contradicts partial alignment');if(fit.status==='aligned'&&r.rating<3)throw Error('Relevance rating contradicts direct alignment');}
  }
 }

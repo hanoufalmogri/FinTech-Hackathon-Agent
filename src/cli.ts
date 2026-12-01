@@ -9,12 +9,15 @@ import {sanitize,assertPrivate,hash,MASK_VERSION} from './privacy.ts';
 import {requestBody,fingerprint,invoke,PROMPT_VERSION} from './model.ts';
 import {save,load,privateDir,safeDataDir,runFolders,csvCell,removeTeam,prune} from './reports.ts';
 import {analyze} from './analysis.ts';
+import {benchmarkTemplate,runBenchmark} from './benchmark.ts';
 import {Catalog,challengeContext,validateGrounding} from './challenges.ts';
 import {prepareCalibration,compareCalibration} from './calibration.ts';
 process.umask(0o077);
-const {positionals,values:v}=parseArgs({allowPositionals:true,options:{input:{type:'string'},rubric:{type:'string',default:'config/rubric.json'},manifest:{type:'string'},'fetch-github':{type:'boolean'},'preview-redacted':{type:'boolean'},'evidence-only':{type:'boolean'},demo:{type:'boolean'},'approve-preview':{type:'string'},'allow-model':{type:'boolean'},format:{type:'string',default:'csv'},team:{type:'string'},help:{type:'boolean'}}});
+const {positionals,values:v}=parseArgs({allowPositionals:true,options:{split:{type:'string'},input:{type:'string'},rubric:{type:'string',default:'config/rubric.json'},manifest:{type:'string'},'fetch-github':{type:'boolean'},'preview-redacted':{type:'boolean'},'evidence-only':{type:'boolean'},demo:{type:'boolean'},'approve-preview':{type:'string'},'allow-model':{type:'boolean'},format:{type:'string',default:'csv'},team:{type:'string'},help:{type:'boolean'}}});
 async function main(){
  const command=positionals[0];if(v.help||!command){console.log('evaluate --input FILE [--demo | --preview-redacted | --allow-model --approve-preview HASH] [--manifest FILE --fetch-github]\nanalyze --input FILE\ncalibrate --input RUN_DIRECTORY\ncompare --input RUN_DIRECTORY\nexport --format csv\ndelete-team --team ORIGINAL_CODE\nprune');return;}
+ if(command==='benchmark-init'){if(!v.input)throw Error('--input run required');console.log(JSON.stringify(await benchmarkTemplate(v.input),null,2));return;}
+ if(command==='benchmark'){if(!v.input||!['calibration','holdout'].includes(v.split||''))throw Error('--input and --split calibration|holdout required');console.log(JSON.stringify(await runBenchmark(v.input,v.split as 'calibration'|'holdout'),null,2));return;}
  if(command==='analyze'){if(!v.input)throw Error('--input required');const result=analyze(await load(v.input));console.log(JSON.stringify(result,null,2));return;}
  if(command==='calibrate'||command==='compare'){if(!v.input)throw Error('--input run directory required');const rubric=Rubric.parse(await load(v.rubric!));console.log(JSON.stringify(await (command==='calibrate'?prepareCalibration(v.input,rubric):compareCalibration(v.input,rubric)),null,2));return;}
  const data=safeDataDir(process.env.DATA_DIR||'data');await privateDir(data);

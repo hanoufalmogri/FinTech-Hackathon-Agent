@@ -15,7 +15,9 @@
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "calibrate": "node --env-file-if-exists=.env src/cli.ts calibrate",
-    "compare": "node --env-file-if-exists=.env src/cli.ts compare"
+    "compare": "node --env-file-if-exists=.env src/cli.ts compare",
+    "benchmark-init": "node src/cli.ts benchmark-init",
+    "benchmark": "node src/cli.ts benchmark"
   },
   "dependencies": {
     "csv-parse": "^6.1.0",
