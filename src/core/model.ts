@@ -39,7 +39,7 @@ export interface RequestEnv {
   LLM_TEMPERATURE?: string;
   /** Unset or empty: true. "false" omits response_format. */
   LLM_JSON_MODE?: string;
-  /** Unset or empty: 5000. Otherwise an integer from 256 to 128000. */
+  /** Unset or empty: 5000. Otherwise an integer from 1000 to 64000. */
   LLM_MAX_TOKENS?: string;
 }
 
@@ -78,8 +78,8 @@ function parseMaxTokens(value: string | undefined): number {
   const text = value?.trim() ?? '';
   if (text === '') return DEFAULT_REQUEST_SETTINGS.maxTokens;
   const maxTokens = Number(text);
-  if (!Number.isInteger(maxTokens) || maxTokens < 256 || maxTokens > 128_000) {
-    fail('provider_config_invalid', 'LLM_MAX_TOKENS must be an integer 256–128000');
+  if (!Number.isInteger(maxTokens) || maxTokens < 1000 || maxTokens > 64_000) {
+    fail('provider_config_invalid', 'LLM_MAX_TOKENS must be an integer 1000–64000');
   }
   return maxTokens;
 }
@@ -90,6 +90,20 @@ export function resolveRequestSettings(env: RequestEnv): RequestSettings {
     jsonMode: parseJsonMode(env.LLM_JSON_MODE),
     maxTokens: parseMaxTokens(env.LLM_MAX_TOKENS),
   };
+}
+
+/**
+ * How many times one team is retried within a run when its report fails validation
+ * (LLM_VALIDATION_RETRIES, 0–3, default 1). Provider errors are not retried here.
+ */
+export function resolveValidationRetries(env: { LLM_VALIDATION_RETRIES?: string }): number {
+  const text = env.LLM_VALIDATION_RETRIES?.trim() ?? '';
+  if (text === '') return 1;
+  const retries = Number(text);
+  if (!Number.isInteger(retries) || retries < 0 || retries > 3) {
+    fail('provider_config_invalid', 'LLM_VALIDATION_RETRIES must be an integer 0–3');
+  }
+  return retries;
 }
 
 /** Builds the request in a fixed key order; optional fields are left out, never set to null. */

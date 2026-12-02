@@ -7,7 +7,7 @@ teams for the online phase.
 
 The evaluator reads the website's internal dashboard export and checks each team's idea against
 Barq's official challenges. For every team it reports quoted evidence, challenge fit and questions
-for reviewers. Once the rubric is approved, it also scores, ranks and proposes a shortlist.
+for reviewers, scores it against the approved rubric, and ranks teams to propose a shortlist.
 
 Organisers make every decision.
 
@@ -27,24 +27,29 @@ Registration (13–26 Dec) ─► this tool: review & shortlist ~200 teams (27 D
 - Ranks teams into three bands (clearly in, borderline, clearly out), with optional quotas.
 - Keeps a record behind every decision: rank, scores, quotes and versions.
 - Compares its ratings with human reviewers.
-- Runs on a local model with names and contact details masked.
+- Runs on a local model, or on Claude through Anthropic (approved), with names and contact details
+  masked.
 
 ## Status
 
-- Rubric not yet approved: evidence only, no scores or ranking.
-- Not yet validated against human reviewers ([validation plan](docs/VALIDATION_PLAN.md)).
+- Rubric `v1-2026-12` approved by the organisers and Barq.
+- Before real use, the agent is compared with organisers' ratings on the first real applications
+  ([validation plan](docs/VALIDATION_PLAN.md)).
 
-## Draft criteria
+## Criteria
 
-Each criterion is rated 0–4 against written anchors. Weights are set by the organisers on approval.
+Each criterion is rated 0–4 against written anchors. Score = sum of weight × rating / 4 (out of
+100).
 
-| Criterion                     | What it looks at                                            |
-| ----------------------------- | ----------------------------------------------------------- |
-| Demonstrated execution        | Each member's own contribution to relevant past work        |
-| Track and challenge relevance | How directly the idea addresses the chosen Barq challenge   |
-| Prototype feasibility         | A manageable deliverable and a way to test it               |
-| Data and AI approach          | A suitable AI task using public or synthetic data           |
-| Team coverage                 | Roles, responsibilities and skills against the planned work |
+| Criterion                     | Weight | What it looks at                                     |
+| ----------------------------- | -----: | ---------------------------------------------------- |
+| Track and challenge relevance |     30 | How directly the idea addresses the chosen challenge |
+| Prototype feasibility         |     20 | A manageable deliverable and a way to test it        |
+| Data and AI approach          |     20 | A suitable AI task using public or synthetic data    |
+| Demonstrated execution        |     15 | Each member's own contribution to past work          |
+| Team coverage                 |     15 | Roles, responsibilities and skills for the work      |
+
+Ties are broken by the same order: relevance, feasibility, data and AI, execution, coverage.
 
 Definitions and anchors: [config/rubric.json](config/rubric.json).
 
@@ -108,7 +113,7 @@ ollama pull qwen2.5:14b-instruct
    cat data/run-ID/TEAM-001/report.txt
    ```
 
-5. Propose the shortlist (approved rubric only).
+5. Propose the shortlist.
 
    ```bash
    npm run shortlist -- --input data/run-ID
@@ -176,26 +181,28 @@ Questions:
 What did each member personally build or test?
 ```
 
-A model run adds the challenge assessment and, once approved, a 0–4 rating per criterion.
+A model run adds the challenge assessment and a 0–4 rating per criterion.
 
 ## Configuration
 
 `.env` settings (default = value used when unset):
 
-| Variable                | Default                     | Description                          |
-| ----------------------- | --------------------------- | ------------------------------------ |
-| `LLM_BASE_URL`          | `http://127.0.0.1:11434/v1` | Model endpoint (local Ollama)        |
-| `LLM_MODEL`             | none                        | Model name; required for a model run |
-| `LLM_API_KEY`           | none                        | Not needed for Ollama                |
-| `LLM_TIMEOUT_MS`        | `60000`                     | Per model call; local: 180000–600000 |
-| `ALLOW_REMOTE_PROVIDER` | none                        | `yes` allows a non-local endpoint    |
-| `LLM_TEMPERATURE`       | `0`                         | Empty omits it (Claude 4.7+)         |
-| `LLM_JSON_MODE`         | `true`                      | `false` for Anthropic                |
-| `LLM_MAX_TOKENS`        | `5000`                      | `16000` for Claude 5 models          |
-| `DATA_DIR`              | `data`                      | Folder for run data                  |
-| `RETENTION_DAYS`        | none                        | Days kept, 1–365; required           |
+| Variable                 | Default                     | Description                          |
+| ------------------------ | --------------------------- | ------------------------------------ |
+| `LLM_BASE_URL`           | `http://127.0.0.1:11434/v1` | Model endpoint (local Ollama)        |
+| `LLM_MODEL`              | none                        | Model name; required for a model run |
+| `LLM_API_KEY`            | none                        | Not needed for Ollama                |
+| `LLM_TIMEOUT_MS`         | `60000`                     | Per model call; local: 180000–600000 |
+| `ALLOW_REMOTE_PROVIDER`  | none                        | `yes` allows a non-local endpoint    |
+| `LLM_TEMPERATURE`        | `0`                         | Empty omits it (Claude 4.7+)         |
+| `LLM_JSON_MODE`          | `true`                      | `false` for Anthropic                |
+| `LLM_MAX_TOKENS`         | `5000`                      | 1000–64000; `16000` for Claude 5     |
+| `LLM_VALIDATION_RETRIES` | `1`                         | 0–3 retries for an invalid report    |
+| `DATA_DIR`               | `data`                      | Folder for run data                  |
+| `RETENTION_DAYS`         | none                        | Days kept, 1–365; required           |
 
-Remote providers such as Anthropic: [docs/PROVIDERS.md](docs/PROVIDERS.md).
+Both setups (local Ollama and Anthropic) are in `.env.example` and
+[docs/PROVIDERS.md](docs/PROVIDERS.md).
 
 Config files:
 
@@ -216,7 +223,7 @@ Code layout: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy
 
-- Local model by default; remote endpoints need explicit approval.
+- Local model by default; Claude through Anthropic is the approved remote provider.
 - Names, contact details, team names and workplaces are masked before the model.
 - A final check blocks any request that still contains a known identifier.
 - A person reviews every preview before a run.

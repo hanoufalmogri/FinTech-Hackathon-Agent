@@ -9,20 +9,32 @@ export const root = new URL('..', import.meta.url).pathname;
 
 export const fixtureCsv = await readFile(join(root, 'fixtures/applications.csv'), 'utf8');
 
-export const draftRubric: RubricType = Rubric.parse(
+/** The shipped, organiser-approved rubric in config/rubric.json. */
+export const shippedRubric: RubricType = Rubric.parse(
   JSON.parse(await readFile(join(root, 'config/rubric.json'), 'utf8')),
 );
+
+/**
+ * TEST-ONLY unapproved copy of the shipped criteria (weights null). Used to prove the
+ * evidence-only path and the shortlist refusal still work for an unapproved rubric.
+ */
+export const draftRubric: RubricType = Rubric.parse({
+  ...shippedRubric,
+  version: 'test-draft',
+  approved: false,
+  criteria: shippedRubric.criteria.map((c) => ({ ...c, weight: null })),
+});
 
 export const catalog = Catalog.parse(
   JSON.parse(await readFile(join(root, 'config/challenges.json'), 'utf8')),
 );
 
-/** A TEST-ONLY approved rubric. The shipped config/rubric.json stays unapproved. */
+/** TEST-ONLY approved rubric with equal weights, so arithmetic in tests stays simple. */
 export const testApprovedRubric: RubricType = Rubric.parse({
-  ...draftRubric,
+  ...shippedRubric,
   version: 'test-approved',
   approved: true,
-  criteria: draftRubric.criteria.map((c) => ({ ...c, weight: 20 })),
+  criteria: shippedRubric.criteria.map((c) => ({ ...c, weight: 20 })),
 });
 
 export async function writeRubric(dir: string, rubric: RubricType): Promise<string> {

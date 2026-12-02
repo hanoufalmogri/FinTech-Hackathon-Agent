@@ -10,7 +10,7 @@ settings that differ between providers, and the Anthropic setup.
 | ----------------- | ------ | ------- | ------------------------------- |
 | `LLM_TEMPERATURE` | `0`    | omitted | a number from 0 to 2            |
 | `LLM_JSON_MODE`   | `true` | `true`  | `false` omits `response_format` |
-| `LLM_MAX_TOKENS`  | `5000` | `5000`  | an integer from 256 to 128000   |
+| `LLM_MAX_TOKENS`  | `5000` | `5000`  | an integer from 1000 to 64000   |
 
 - With none of these set, the request is exactly what earlier versions sent, so Ollama runs and
   their preview hashes are unchanged.
@@ -18,22 +18,26 @@ settings that differ between providers, and the Anthropic setup.
   preview hash.
 - A reply wrapped in a ` ```json ` code fence is accepted. Any other text around the JSON is
   rejected, and the team gets `error.json`.
+- `LLM_VALIDATION_RETRIES` (0–3, default 1): a report that fails validation is retried that many
+  times in the same run, and `report.json` records the attempts. In scored-mode tests on Claude,
+  about 1 in 3 first attempts failed validation and one retry fixed most. Provider errors are not
+  retried; use `--resume`.
 
-## Anthropic (remote)
+## Anthropic (approved remote provider)
 
-**A remote provider needs the organisers' written approval and an updated privacy notice for
-applicants before any real application is sent.** Application answers leave the machine. CVs are
-always refused for a remote endpoint. Try it on the synthetic fixture first.
+Approved by the organisers and Barq. Masked application answers are sent to Anthropic, so the
+applicant privacy notice must say so. CVs are always refused for a remote endpoint. The same block
+is in `.env.example` as Setup B.
 
 ```bash
 LLM_BASE_URL=https://api.anthropic.com/v1
-LLM_API_KEY=your-anthropic-api-key
 LLM_MODEL=claude-opus-5-5
+LLM_API_KEY=
 ALLOW_REMOTE_PROVIDER=yes
-LLM_TEMPERATURE=
 LLM_JSON_MODE=false
+LLM_TEMPERATURE=
 LLM_MAX_TOKENS=16000
-LLM_TIMEOUT_MS=180000
+LLM_TIMEOUT_MS=300000
 ```
 
 - `LLM_TEMPERATURE=` (empty) leaves temperature out. Claude 4.7 and later models reject a
@@ -42,7 +46,8 @@ LLM_TIMEOUT_MS=180000
   still asks for JSON only, and fenced replies are accepted.
 - `LLM_MAX_TOKENS=16000` for Claude 5 models: they think before answering, and that thinking uses
   part of the limit. A lower limit can cut the reply off, and the team then fails validation.
-- The API key is sent as `Authorization: Bearer`. Keep it in `.env`, never in Git.
+- Put the API key in `LLM_API_KEY` in your own `.env` only, never in Git. It is sent as
+  `Authorization: Bearer`.
 - Every run prints a warning that a non-local endpoint is in use.
 
 Then preview and run as usual:

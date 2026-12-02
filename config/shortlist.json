@@ -5,7 +5,7 @@
     "clearlyIn": null,
     "borderline": null
   },
-  "tieBreakOrder": [],
+  "tieBreakOrder": ["problem", "feasibility", "data_ai", "execution", "coverage"],
   "quotas": {
     "tracks": {},
     "challenges": {}

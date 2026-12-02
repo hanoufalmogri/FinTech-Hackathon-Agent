@@ -13,7 +13,7 @@ import {
   validateGrounding,
   type ChallengeContext,
 } from './challenges.ts';
-import { EvaluatorError, fail, reasonOf } from './core/errors.ts';
+import { EvaluatorError, fail, reasonOf, type ReasonCode } from './core/errors.ts';
 import {
   combineMatchers,
   compileIdentities,
@@ -27,6 +27,7 @@ import {
   invoke,
   resolveEndpoint,
   resolveRequestSettings,
+  resolveValidationRetries,
   type ChatRequest,
   type Endpoint,
   type RequestSettings,
@@ -77,6 +78,7 @@ export interface EvaluateOptions {
     LLM_TEMPERATURE?: string;
     LLM_JSON_MODE?: string;
     LLM_MAX_TOKENS?: string;
+    LLM_VALIDATION_RETRIES?: string;
   };
   transport?: typeof fetch;
   log: (line: string) => void;
@@ -111,6 +113,7 @@ interface RunContext {
   evidenceOnly: boolean;
   endpoint: Endpoint | null;
   model: string;
+  validationRetries: number;
   directory: string;
   run: string;
 }
@@ -119,13 +122,29 @@ interface RunContext {
 // Preparation (no network)
 // ---------------------------------------------------------------------------------------
 
+/** Reads config files and validates every .env setting before any applicant data is read. */
 async function loadConfig(options: EvaluateOptions): Promise<{
   rubric: RubricType;
   catalog: ReturnType<typeof Catalog.parse>;
+  settings: RequestSettings;
+  validationRetries: number;
 }> {
   const rubric = Rubric.parse(await load(options.rubricPath));
   const catalog = Catalog.parse(await load(options.catalogPath));
-  return { rubric, catalog };
+  const settings = resolveRequestSettings(options.env);
+  const validationRetries = resolveValidationRetries(options.env);
+  return { rubric, catalog, settings, validationRetries };
+}
+
+/** Report failures worth another model call in the same run. Provider errors are not. */
+const RETRYABLE: readonly ReasonCode[] = [
+  'report_invalid',
+  'grounding_invalid',
+  'provider_response_invalid',
+];
+
+function isRetryable(error: unknown): boolean {
+  return error instanceof EvaluatorError && RETRYABLE.includes(error.code);
 }
 
 function endpointFor(options: EvaluateOptions): Endpoint | null {
@@ -305,6 +324,25 @@ async function evaluateTeam(ctx: RunContext, p: PreparedTeam): Promise<StoredRep
 
 type TeamOutcome = 'evaluated' | 'skipped' | 'failed' | 'previewed';
 
+/**
+ * One model call per attempt. A report that fails validation is retried up to
+ * LLM_VALIDATION_RETRIES times; any other failure (provider error, privacy block) is not.
+ */
+async function evaluateWithRetries(
+  ctx: RunContext,
+  p: PreparedTeam,
+  countAttempt: () => number,
+): Promise<StoredReportType> {
+  for (;;) {
+    const attempt = countAttempt();
+    try {
+      return await evaluateTeam(ctx, p);
+    } catch (error) {
+      if (!isRetryable(error) || attempt > ctx.validationRetries) throw error;
+    }
+  }
+}
+
 async function processTeam(ctx: RunContext, p: PreparedTeam): Promise<TeamOutcome> {
   const folder = join(ctx.directory, p.team.alias);
   await privateDir(folder);
@@ -323,14 +361,19 @@ async function processTeam(ctx: RunContext, p: PreparedTeam): Promise<TeamOutcom
   const reportPath = join(folder, 'report.json');
   if (await exists(reportPath)) return 'skipped';
   await rm(join(folder, 'error.json'), { force: true });
+  const started = performance.now();
+  let attempts = 0;
   try {
-    const report = await evaluateTeam(ctx, p);
+    const report = await evaluateWithRetries(ctx, p, () => ++attempts);
+    report.attempts = attempts;
+    report.durationMs = Math.round(performance.now() - started);
     await saveAtomic(join(folder, 'report.txt'), renderReportText(report));
     await saveAtomic(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     return 'evaluated';
   } catch (error) {
     await save(join(folder, 'error.json'), {
       reason: reasonOf(error),
+      attempts,
       error:
         'Evaluation failed validation or the provider request. No report saved. ' +
         'Fix configuration and re-run with --resume to retry only the failed teams.',
@@ -344,7 +387,7 @@ async function processTeam(ctx: RunContext, p: PreparedTeam): Promise<TeamOutcom
 // ---------------------------------------------------------------------------------------
 
 export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummary> {
-  const { rubric, catalog } = await loadConfig(options);
+  const { rubric, catalog, settings, validationRetries } = await loadConfig(options);
   const evidenceOnly = options.evidenceOnly || !rubric.approved;
   const endpoint = endpointFor(options);
   const model =
@@ -360,7 +403,6 @@ export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummar
 
   const ready = imported.teams.filter((t) => !needsReview(t));
   // Request settings are part of the body, so the preview hash covers them.
-  const settings = resolveRequestSettings(options.env);
   const prepared = ready.map((t) =>
     prepareTeam(t, rubric, evidenceOnly, model, catalog, matcher, settings),
   );
@@ -390,6 +432,7 @@ export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummar
     evidenceOnly,
     endpoint,
     model,
+    validationRetries,
     directory,
     run,
   };

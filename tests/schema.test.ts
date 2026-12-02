@@ -16,7 +16,7 @@ import {
   REQUIRED_TEAM_ANSWERS,
   TEAM_EVIDENCE_FIELDS,
 } from '../src/core/schema.ts';
-import { draftRubric, fixtureCsv, root } from './helpers.ts';
+import { fixtureCsv, root, shippedRubric } from './helpers.ts';
 
 test('every export column is classified exactly once', () => {
   const lists = [
@@ -85,9 +85,17 @@ test('a missing required column fails; an empty required answer flags the team',
   ]);
 });
 
-test('the shipped rubric stays unapproved with every weight null', () => {
-  assert.equal(draftRubric.approved, false);
-  assert.ok(draftRubric.criteria.every((c) => c.weight === null));
+test('the shipped rubric is the approved v1-2026-12 with the agreed weights', () => {
+  assert.equal(shippedRubric.approved, true);
+  assert.equal(shippedRubric.version, 'v1-2026-12');
+  const weights = Object.fromEntries(shippedRubric.criteria.map((c) => [c.id, c.weight]));
+  assert.deepEqual(weights, {
+    execution: 15,
+    problem: 30,
+    feasibility: 20,
+    data_ai: 20,
+    coverage: 15,
+  });
 });
 
 async function listFiles(dir: string): Promise<string[]> {

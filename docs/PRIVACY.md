@@ -7,12 +7,13 @@ How the evaluator handles applicant data. Field lists are checked against `src/c
 
 - The tool never writes to the website or its database, and never accepts, rejects, notifies or
   contacts anyone. It reads an exported CSV file only.
-- Everything runs on the organiser's machine. The default model endpoint is the local loopback
-  address `http://127.0.0.1:11434/v1` (Ollama).
-- A non-local endpoint is refused unless `ALLOW_REMOTE_PROVIDER=yes` is set. That setting needs the
-  organisers' written approval and an updated privacy notice for applicants, and the tool prints a
-  warning every time. The application owner's rule is that answers and CVs do not go to an outside
-  AI provider.
+- By default everything runs on the organiser's machine, with the local loopback endpoint
+  `http://127.0.0.1:11434/v1` (Ollama).
+- The organisers and Barq approved one remote provider: Claude through Anthropic's OpenAI-compatible
+  endpoint (`https://api.anthropic.com/v1`). With it, masked application answers are sent to
+  Anthropic. The applicant privacy notice must say so.
+- Any non-local endpoint is refused unless `ALLOW_REMOTE_PROVIDER=yes` is set, and the tool prints a
+  warning on every run that uses one.
 - CVs are not read unless `--include-cvs` is given, and are refused for any non-local endpoint.
 - Optional GitHub README retrieval (`--fetch-github`) sends the repository name to GitHub, never to
   the model.

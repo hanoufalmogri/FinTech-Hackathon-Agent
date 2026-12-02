@@ -62,11 +62,14 @@ test('LLM_JSON_MODE: true by default, false omits response_format', () => {
   }
 });
 
-test('LLM_MAX_TOKENS: 5000 by default, configurable integer 256–128000', () => {
+test('LLM_MAX_TOKENS: 5000 by default, configurable integer 1000–64000', () => {
+  assert.equal(resolveRequestSettings({}).maxTokens, 5000);
   assert.equal(resolveRequestSettings({ LLM_MAX_TOKENS: '' }).maxTokens, 5000);
   const body = chatRequest('m', [], resolveRequestSettings({ LLM_MAX_TOKENS: '16000' }));
   assert.equal(body.max_tokens, 16000);
-  for (const bad of ['100', '1.5', '200000', 'many']) {
+  assert.equal(resolveRequestSettings({ LLM_MAX_TOKENS: '1000' }).maxTokens, 1000);
+  assert.equal(resolveRequestSettings({ LLM_MAX_TOKENS: '64000' }).maxTokens, 64000);
+  for (const bad of ['999', '64001', '1.5', '128000', 'many']) {
     assert.throws(() => resolveRequestSettings({ LLM_MAX_TOKENS: bad }), /LLM_MAX_TOKENS/, bad);
   }
 });

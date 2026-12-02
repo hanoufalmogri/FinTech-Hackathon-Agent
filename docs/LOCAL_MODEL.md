@@ -1,8 +1,8 @@
 # Local model
 
-Application answers and CVs must not go to an outside AI provider. The tool therefore defaults to a
-model running on the organiser's own machine through Ollama's OpenAI-compatible API at
-`http://127.0.0.1:11434/v1`.
+The default setup keeps application answers on the organiser's own machine, using Ollama's
+OpenAI-compatible API at `http://127.0.0.1:11434/v1`. The approved remote alternative, Claude
+through Anthropic, is in [PROVIDERS.md](PROVIDERS.md).
 
 ## Status
 

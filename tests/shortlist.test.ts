@@ -82,14 +82,20 @@ function config(over: Partial<ShortlistConfigType> = {}): ShortlistConfigType {
   });
 }
 
-test('shipped shortlist config leaves every organiser decision unset', async () => {
+test('shipped shortlist config: agreed tie-break order, bands and quotas unset', async () => {
   const shipped = ShortlistConfig.parse(
     JSON.parse(await readFile(join(root, 'config/shortlist.json'), 'utf8')),
   );
   assert.equal(shipped.target, 200);
   assert.deepEqual(shipped.bands, { clearlyIn: null, borderline: null });
   assert.deepEqual(shipped.quotas, { tracks: {}, challenges: {} });
-  assert.deepEqual(shipped.tieBreakOrder, []);
+  assert.deepEqual(shipped.tieBreakOrder, [
+    'problem',
+    'feasibility',
+    'data_ai',
+    'execution',
+    'coverage',
+  ]);
   assert.throws(() => rankTeams([report('TEAM-001', [4, 4, 4, 4, 4])], shipped), /Set bands/);
 });
 

@@ -33,8 +33,8 @@ are replaced with `[REDACTED]` and similar markers.
 3. **Evidence** — exact quotes from the application, each with its source (`SOURCE-3` and so on).
    Every quote has been checked to exist word for word. That proves the team wrote it, not that it
    is true: all answers are self-reported.
-4. **Criterion ratings** (only once the rubric is approved) — for each criterion, a rating from 0 to
-   4, the rubric description it matched, why, what was missing, and any contradictions.
+4. **Criterion ratings** — for each criterion of the approved rubric, a rating from 0 to 4, the
+   rubric description it matched, why, what was missing, and any contradictions.
 5. **Unknowns and questions** — what the application does not say, and questions you might ask.
 6. **Warnings** — for example, possible instructions hidden in an answer. A warning is a reason to
    look, never an accusation.

@@ -48,8 +48,8 @@ in-person-phase agent must not reuse its scores.
 
 ## Rubric
 
-Draft criteria in `config/rubric.json` (`draft-v3`): demonstrated execution, challenge relevance,
-prototype feasibility, data and AI approach, and team coverage. Each has five behavioural anchors
-(0–4). Weights are `null` and `approved` is `false` until the organisers decide. Prior collaboration
-is context, not a requirement. Education prestige, writing polish, team size and optional
-attachments are not criteria. Publish the criteria to applicants before use.
+Approved rubric `v1-2026-12` in `config/rubric.json`: challenge relevance (30), prototype
+feasibility (20), data and AI approach (20), demonstrated execution (15) and team coverage (15).
+Each has five behavioural anchors (0–4). Prior collaboration is context, not a requirement.
+Education prestige, writing polish, team size and optional attachments are not criteria. Publish the
+criteria to applicants before use.

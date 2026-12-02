@@ -5,8 +5,10 @@ organisers make the final list.
 
 ## When it runs
 
-- Only when the run's rubric has `approved: true`. With the shipped draft rubric it refuses.
-- Only when the band sizes in `config/shortlist.json` are set. The shipped file leaves them `null`.
+- Only when the run's rubric has `approved: true`. The shipped rubric `v1-2026-12` is approved; an
+  unapproved rubric is refused.
+- Only when the band sizes in `config/shortlist.json` are set. The shipped file leaves them `null`
+  for the organisers to set.
 
 ## What is ranked
 
@@ -27,7 +29,7 @@ Ratings are 0–4 from the approved anchors.
 
 1. Higher total score ranks higher.
 2. If equal, compare weighted points on each criterion listed in `tieBreakOrder`, in that order. The
-   organisers choose the order; the shipped file leaves it empty.
+   agreed order is relevance (`problem`), `feasibility`, `data_ai`, `execution`, `coverage`.
 3. If still equal, the teams **share the same rank** and are flagged `unresolved_tie` for people to
    decide.
 
@@ -92,7 +94,7 @@ overwritten:
 {
   "runs": ["data/run-A", "data/run-B"],
   "target": 200,
-  "tieBreakOrder": [],
+  "tieBreakOrder": ["problem", "feasibility", "data_ai", "execution", "coverage"],
   "organiserShortlist": ["TEAM-001", "TEAM-007"],
   "weightRanges": { "execution": { "min": 15, "max": 30 } },
   "samples": 500,

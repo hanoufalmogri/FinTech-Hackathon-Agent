@@ -44,7 +44,11 @@ npm run evaluate -- --input /absolute/path/export.csv --allow-model --approve-pr
 ```
 
 The hash binds the endpoint, model, rubric, masked requests and the review list. Any change needs a
-new preview. With the draft rubric the run is evidence-only: no ratings, no score.
+new preview. With the approved rubric each team gets a 0–4 rating per criterion and a score.
+
+A report that fails validation is retried in the same run, up to `LLM_VALIDATION_RETRIES` times
+(default 1); `report.json` records the number of attempts. Provider errors are not retried: re-run
+with `--resume`.
 
 If some teams fail (timeout, invalid output), the run keeps going and reports them. Retry only the
 failed and unfinished teams:
@@ -56,7 +60,7 @@ npm run evaluate -- --input /absolute/path/export.csv --allow-model --approve-pr
 
 `--resume` refuses to continue if the inputs or configuration changed.
 
-## 4. Shortlist (approved rubric only)
+## 4. Shortlist
 
 ```sh
 npm run shortlist -- --input data/run-ID

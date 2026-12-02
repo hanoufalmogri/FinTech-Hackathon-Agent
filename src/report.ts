@@ -36,6 +36,8 @@ export const StoredReport = z.object({
   generatedAt: z.string(),
   tokens: z.number().nullable(),
   durationMs: z.number(),
+  /** Model calls made for this report (1 + validation retries). Absent in older reports. */
+  attempts: z.number().int().min(1).optional(),
 });
 
 export type StoredReportType = z.infer<typeof StoredReport>;
