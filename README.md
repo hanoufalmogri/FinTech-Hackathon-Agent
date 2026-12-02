@@ -82,7 +82,7 @@ ollama pull qwen2.5:14b-instruct
 
 ## Usage
 
-1. Export the **internal** CSV from the dashboard ("Export for Barq" is refused).
+1. Export the **internal** CSV from the dashboard
 
 2. Preview what will be sent, and check each `TEAM-xxx/preview.json`.
 
