@@ -3,6 +3,19 @@
 Reviews team applications for the Dal × Barq FinTech Hackathon and helps organisers shortlist about
 200 teams for the online phase.
 
+<div dir="rtl">
+
+**نبذة:** تراجع هذه الأداة طلبات الفرق المشاركة في هاكاثون دال × برق للتقنية المالية، وتقارن فكرة كل
+فريق بنصوص التحديات الرسمية لبرق، وتقدّم للمنظمين الأدلة المقتبسة من الطلب ومدى ملاءمة الفكرة للتحدي
+وأسئلةً للمراجعة، ثم تقترح قائمة مختصرة بنحو مئتي فريق بعد اعتماد معايير التقييم.
+
+القرار النهائي للمنظمين وحدهم؛ فالأداة لا تقبل أي فريق ولا ترفضه ولا تتواصل معه.
+
+تعمل الأداة افتراضيًا على نموذج محلي، فتبقى إجابات المتقدمين على جهاز المنظم، وتُخفى الأسماء وبيانات
+التواصل قبل أي معالجة.
+
+</div>
+
 ## Overview
 
 The evaluator reads the website's internal dashboard export and reviews each team against Barq's
@@ -12,6 +25,16 @@ and proposes a shortlist.
 
 Organisers make every decision. The tool writes a decisions file where they record their own
 decision and reason for each team.
+
+## Where it fits
+
+```
+Registration (13–26 Dec) ─► this tool: review & shortlist ~200 teams (27 Dec – 7 Jan)
+                         ─► online phase ─► a separate agent: 30–50 teams
+                         ─► in-person final (Riyadh, Feb 2027)
+```
+
+The tool proposes; it never makes the final decision at any stage.
 
 ## Features
 
@@ -40,46 +63,95 @@ decision and reason for each team.
 
 ### Installation
 
+Install, create your settings file, and try the pipeline on synthetic data:
+
 ```bash
 npm install
 cp .env.example .env
 npm run evaluate -- --input fixtures/applications.csv --demo
 ```
 
-The last command runs the pipeline on six invented teams without calling a model: two are evaluated,
-four go to human review. Then edit `.env` and set `LLM_MODEL` and `RETENTION_DAYS`
+The demo runs on six invented teams without calling a model: two are evaluated, four go to human
+review. Then edit `.env` and set `LLM_MODEL`, `LLM_TIMEOUT_MS` and `RETENTION_DAYS`
 ([Configuration](#configuration)).
 
 ### Local model
 
-Start Ollama with a context window of at least 16k tokens. A smaller window silently cuts long
-applications.
+Start Ollama with a context window of at least 16384 tokens; 32768 is recommended. A smaller window
+silently cuts long applications.
 
 ```bash
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+```
+
+Start with the 7B model to check the setup, then measure the 14B model:
+
+```bash
+ollama pull qwen2.5:7b-instruct
 ollama pull qwen2.5:14b-instruct
 ```
 
-Then set `LLM_MODEL=qwen2.5:14b-instruct` in `.env`. Model choice and timing:
-[docs/LOCAL_MODEL.md](docs/LOCAL_MODEL.md).
+- **Memory:** roughly 8 GB free for 7B and 16 GB free for 14B (4-bit, 32768 context).
+- **Speed:** on a laptop without a supported GPU, each team can take several minutes. Set
+  `LLM_TIMEOUT_MS` accordingly.
+- Details and timing: [docs/LOCAL_MODEL.md](docs/LOCAL_MODEL.md).
 
 ## Usage
 
-1. **Export** the internal CSV from the website dashboard. Not "Export for Barq": it has no `mobile`
-   column and is refused.
-2. **Preview** what will be sent. No model call; prints a preview hash. Check every
-   `TEAM-xxx/preview.json` for names or contact details.
-   `npm run evaluate -- --input export.csv --preview-redacted`
-3. **Run** the model on the approved preview. Add `--resume data/run-ID` to retry failed teams.
-   `npm run evaluate -- --input export.csv --allow-model --approve-preview HASH`
-4. **Read** each team's `report.txt` ([reviewer guide](docs/REVIEWER_GUIDE.md)).
-5. **Shortlist**, once the rubric is approved: `npm run shortlist -- --input data/run-ID`
-6. **Export** a summary CSV: `npm run --silent export -- --format csv > summary.csv`
-7. **Delete** one team's stored data, or every expired run:
-   `npm run delete-team -- --team ORIGINAL_CODE` and `npm run prune`
+1. Export the **internal** CSV from the website dashboard. Do not use "Export for Barq": it has no
+   `mobile` column and is refused.
 
-Optional: `--manifest FILE` adds CVs (`--include-cvs`) and public GitHub READMEs (`--fetch-github`).
-See [docs/OPERATIONS.md](docs/OPERATIONS.md).
+2. Preview exactly what will be sent. No model call; it prints a preview hash.
+
+   ```bash
+   npm run evaluate -- --input export.csv --preview-redacted
+   ```
+
+   Check every `TEAM-xxx/preview.json` for names or contact details before going on.
+
+3. Run the model on the approved preview.
+
+   ```bash
+   npm run evaluate -- --input export.csv --allow-model --approve-preview HASH
+   ```
+
+   If some teams fail, run the same command again with the run folder to retry only those teams.
+
+   ```bash
+   npm run evaluate -- --input export.csv --allow-model --approve-preview HASH --resume data/run-ID
+   ```
+
+4. Read each team's report. The [reviewer guide](docs/REVIEWER_GUIDE.md) explains every section.
+
+   ```bash
+   cat data/run-ID/TEAM-001/report.txt
+   ```
+
+5. Propose the shortlist, once the rubric is approved.
+
+   ```bash
+   npm run shortlist -- --input data/run-ID
+   ```
+
+6. Export a summary of every run as CSV.
+
+   ```bash
+   npm run --silent export -- --format csv > summary.csv
+   ```
+
+7. Delete one team's stored data, or every run past its retention date.
+
+   ```bash
+   npm run delete-team -- --team ORIGINAL_CODE
+   npm run prune
+   ```
+
+Optional CVs and public GitHub READMEs come from a local manifest
+([docs/OPERATIONS.md](docs/OPERATIONS.md)):
+
+```bash
+npm run evaluate -- --input export.csv --preview-redacted --manifest manifest.json --include-cvs
+```
 
 ### Columns the tool uses
 
@@ -112,6 +184,10 @@ Each run is a private folder `data/run-…/`:
 | `shortlist-…/decision-records.json`  | Per team: criterion scores, quotes, versions, summary   |
 | `shortlist-…/summary.json`           | Spread across tracks, challenges and answer language    |
 
+<!-- TODO: replace this demo sample with a shortened report.txt from a real local-model run on the
+synthetic fixture (challenge assessment, 2–3 evidence quotes, unknowns, questions), and name the
+model. No successful model run exists in data/ yet. -->
+
 A `report.txt` from the synthetic fixture (`--demo` run, shortened):
 
 ```text
@@ -134,17 +210,17 @@ with the matching anchor, missing evidence and contradictions.
 
 ## Configuration
 
-Settings are read from `.env`.
+Settings are read from `.env`. The default is what the code uses when a variable is unset.
 
-| Variable                | Default                     | Description                            |
-| ----------------------- | --------------------------- | -------------------------------------- |
-| `LLM_BASE_URL`          | `http://127.0.0.1:11434/v1` | Model endpoint (Ollama)                |
-| `LLM_MODEL`             | none                        | Model name; required for a model run   |
-| `LLM_API_KEY`           | none                        | Not needed for a local Ollama endpoint |
-| `LLM_TIMEOUT_MS`        | `60000`                     | Timeout in ms; `.env.example`: 180000  |
-| `ALLOW_REMOTE_PROVIDER` | empty                       | `yes` allows a non-local endpoint      |
-| `DATA_DIR`              | `data`                      | Where runs are stored                  |
-| `RETENTION_DAYS`        | none (`--demo`: 1)          | Days to keep a run (1–365); required   |
+| Variable                | Default                     | Description                          |
+| ----------------------- | --------------------------- | ------------------------------------ |
+| `LLM_BASE_URL`          | `http://127.0.0.1:11434/v1` | Model endpoint (local Ollama)        |
+| `LLM_MODEL`             | none                        | Model name; required for a model run |
+| `LLM_API_KEY`           | none                        | Bearer token; not needed for Ollama  |
+| `LLM_TIMEOUT_MS`        | `60000`                     | Per model call; local: 180000–600000 |
+| `ALLOW_REMOTE_PROVIDER` | none                        | `yes` allows a non-local endpoint    |
+| `DATA_DIR`              | `data`                      | Folder for run data                  |
+| `RETENTION_DAYS`        | none                        | Days kept, 1–365; required (demo: 1) |
 
 `ALLOW_REMOTE_PROVIDER=yes` needs the organisers' written approval and an updated privacy notice.
 
@@ -167,38 +243,7 @@ Dashboard CSV ─► import & checks ─► mask ─► privacy gate ─► one 
 - **Shortlist:** weighted total, tie rule, bands and quotas
   ([docs/SHORTLIST.md](docs/SHORTLIST.md)).
 
-### Project structure
-
-<!-- layout:start -->
-
-```text
-src/core/errors.ts        Typed failure reason codes; messages never contain applicant content
-src/core/schema.ts        Dashboard export columns and how every column is used
-src/core/types.ts         Team, member, source and review-flag types
-src/core/import.ts        Internal export reader, team grouping, review flags
-src/core/identity.ts      Masking dictionary: names, name parts, variants, organisations
-src/core/privacy.ts       Masking and the final privacy gate
-src/core/model.ts         The only path to a model: endpoint policy, gate, invocation
-src/core/http.ts          Size-bounded response reading
-src/core/sources.ts       Optional CVs (local PDF) and GitHub READMEs from a manifest
-src/core/reports.ts       Private run storage, metadata, deletion, retention, CSV cells
-src/domain.ts             Rubric and model-report schemas, structural validation
-src/challenges.ts         Official challenge catalog and grounding checks
-src/prompt.ts             System prompt sections, version, request body
-src/report.ts             Stored report schema and readable report text
-src/scoring.ts            Weighted score arithmetic
-src/pipeline.ts           Evaluation orchestration, preview approval, resumable batches
-src/shortlist.ts          Ranking, tie rule, bands, quotas, decision records
-src/shortlist-validation.ts  Overlap, weight sensitivity and repeat-run checks
-src/analysis.ts           Agreement statistics, bootstrap, repeatability, sensitivity
-src/calibration.ts        Blind human-rating packets and comparisons
-src/benchmark.ts          Human-reference benchmark of saved reports
-src/cli.ts                Command-line entry point
-```
-
-<!-- layout:end -->
-
-`src/core/` is shared code that the later in-person-phase agent can reuse.
+Code layout: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy
 
@@ -217,6 +262,7 @@ Details, including what masking cannot catch: [docs/PRIVACY.md](docs/PRIVACY.md)
 - [Operations](docs/OPERATIONS.md): every command, manifests, calibration and benchmarks.
 - [Shortlist](docs/SHORTLIST.md): ranking, tie rule, bands, quotas and decision records.
 - [Privacy](docs/PRIVACY.md): fields, masking rules, retention and deletion.
-- [Local model](docs/LOCAL_MODEL.md): recommended model, limits and timing.
+- [Local model](docs/LOCAL_MODEL.md): recommended model, hardware, limits and timing.
+- [Architecture](docs/ARCHITECTURE.md): code layout and the shared `src/core/` folder.
 - [Validation plan](docs/VALIDATION_PLAN.md): what must happen before real use.
 - [Roadmap](docs/ROADMAP.md): statistical evaluation plan and design notes.

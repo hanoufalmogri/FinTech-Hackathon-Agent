@@ -13,19 +13,28 @@ passed with the chosen model.
 
 ## Recommended starting point
 
-- **Model:** `qwen2.5:14b-instruct` in Ollama. Chosen because it handles Arabic and English, can
-  return JSON, and runs on a single machine with about 16 GB of free memory at the default 4-bit
-  quantisation. A 32B variant is likely better and needs roughly twice the memory and time.
-- **Context window:** set it to at least 16,384 tokens, preferably 32,768, for example
+- **Model:** `qwen2.5:14b-instruct` in Ollama. Chosen because it handles Arabic and English and can
+  return JSON. Start with `qwen2.5:7b-instruct` to check the setup end to end, then measure the 14B
+  model. A 32B variant is likely better and needs roughly twice the memory and time.
+- **Context window:** at least 16384 tokens; 32768 is recommended, for example
   `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`. Ollama's default context is much smaller and
   **silently cuts long input**, which would drop applicant evidence without any error.
   - Measured on the synthetic fixture: one request is about 12,000 characters (system prompt about
     2,500, official challenge text and answers about 9,500). That is roughly 3,000–6,000 tokens,
     depending on how much is Arabic, plus up to 5,000 output tokens.
-  - The tool refuses requests over 120,000 characters, which can exceed even 32,768 tokens. Check
-    the largest `preview.json` before a run.
+  - The tool refuses requests over 120,000 characters, which can exceed even 32768 tokens. Check the
+    largest `preview.json` before a run.
 - **Settings:** `LLM_BASE_URL=http://127.0.0.1:11434/v1`, `LLM_MODEL=qwen2.5:14b-instruct`,
-  `LLM_TIMEOUT_MS=180000` (raise it on slow hardware; the maximum is 600,000).
+  `LLM_TIMEOUT_MS` between 180000 and 600000 (the code default, 60000, is too short for most local
+  models; 600000 is the maximum).
+
+## Hardware
+
+- **Memory (rough, 4-bit, 32768 context):** about 8 GB free for 7B, about 16 GB free for 14B.
+- **Speed:** with a supported GPU (Apple silicon, or a recent NVIDIA card) expect tens of seconds to
+  a couple of minutes per team. On a laptop without a supported GPU, each team can take several
+  minutes; set `LLM_TIMEOUT_MS` to 600000 there.
+- These are planning estimates, not measurements. Measure on the real machine (see Timing).
 
 ## Known limits
 
@@ -68,10 +77,12 @@ teams.
 
 Total ≈ teams × (median seconds per team) + tool overhead. Teams run one at a time.
 
-Example only, assuming 30–120 seconds per team on a 14B model (an assumption, not a measurement):
+Example only (assumptions, not measurements):
 
-- 500 teams: about 4–17 hours.
-- 1,000 teams: about 8–33 hours.
+- With a supported GPU, 30–120 seconds per team: 500 teams in about 4–17 hours, 1,000 teams in about
+  8–33 hours.
+- Without one, 3–10 minutes per team: 500 teams in about 25–83 hours, 1,000 teams in about 2–7 days.
 
-Screening runs 27 December – 7 January, so even the slow case fits, but start early. A failure does
-not restart the batch: re-run with `--resume data/run-ID` and only unfinished teams are processed.
+Screening runs 27 December – 7 January (12 days). The CPU-only case for 1,000 teams barely fits:
+measure early, and prefer a machine with a supported GPU. A failure does not restart the batch:
+re-run with `--resume data/run-ID` and only unfinished teams are processed.

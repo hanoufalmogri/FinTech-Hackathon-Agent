@@ -98,9 +98,9 @@ async function listFiles(dir: string): Promise<string[]> {
     .sort();
 }
 
-test('README repository layout lists exactly the files in src/', async () => {
-  const readme = await readFile(join(root, 'README.md'), 'utf8');
-  const block = /<!-- layout:start -->([\s\S]*?)<!-- layout:end -->/u.exec(readme)?.[1] ?? '';
+test('docs/ARCHITECTURE.md code layout lists exactly the files in src/', async () => {
+  const doc = await readFile(join(root, 'docs/ARCHITECTURE.md'), 'utf8');
+  const block = /<!-- layout:start -->([\s\S]*?)<!-- layout:end -->/u.exec(doc)?.[1] ?? '';
   const listed = [...block.matchAll(/^(src\/\S+\.ts)\s/gmu)].map((m) => m[1]).sort();
   assert.deepEqual(listed, await listFiles(join(root, 'src')));
 });
