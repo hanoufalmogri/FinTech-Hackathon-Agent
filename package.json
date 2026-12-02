@@ -8,16 +8,21 @@
   },
   "scripts": {
     "evaluate": "node --env-file-if-exists=.env src/cli.ts evaluate",
+    "shortlist": "node src/cli.ts shortlist",
+    "benchmark-shortlist": "node src/cli.ts benchmark-shortlist",
     "export": "node --env-file-if-exists=.env src/cli.ts export",
     "analyze": "node src/cli.ts analyze",
     "delete-team": "node --env-file-if-exists=.env src/cli.ts delete-team",
     "prune": "node --env-file-if-exists=.env src/cli.ts prune",
-    "test": "node --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
     "calibrate": "node --env-file-if-exists=.env src/cli.ts calibrate",
     "compare": "node --env-file-if-exists=.env src/cli.ts compare",
     "benchmark-init": "node src/cli.ts benchmark-init",
-    "benchmark": "node src/cli.ts benchmark"
+    "benchmark": "node src/cli.ts benchmark",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && node scripts/check-line-length.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "csv-parse": "^6.1.0",
@@ -25,7 +30,11 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^24.0.0",
-    "typescript": "^5.9.0"
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

@@ -1,44 +1,237 @@
-import {parseArgs} from 'node:util';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
-import {randomUUID} from 'node:crypto';
-import {Rubric,validateReport,score} from './domain.ts';
-import {importCsv} from './import.ts';
-import {addSources} from './sources.ts';
-import {sanitize,assertPrivate,hash,MASK_VERSION} from './privacy.ts';
-import {requestBody,fingerprint,invoke,PROMPT_VERSION} from './model.ts';
-import {save,load,privateDir,safeDataDir,runFolders,csvCell,removeTeam,prune} from './reports.ts';
-import {analyze} from './analysis.ts';
-import {benchmarkTemplate,runBenchmark} from './benchmark.ts';
-import {Catalog,challengeContext,validateGrounding} from './challenges.ts';
-import {prepareCalibration,compareCalibration} from './calibration.ts';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { analyze } from './analysis.ts';
+import { benchmarkTemplate, runBenchmark } from './benchmark.ts';
+import { compareCalibration, prepareCalibration } from './calibration.ts';
+import { EvaluatorError, fail, reasonOf } from './core/errors.ts';
+import {
+  csvTable,
+  isExpired,
+  load,
+  loadMetadata,
+  privateDir,
+  prune,
+  removeTeam,
+  runFolders,
+  safeDataDir,
+} from './core/reports.ts';
+import { Rubric } from './domain.ts';
+import { evaluate, type RunMode } from './pipeline.ts';
+import { StoredReport } from './report.ts';
+import { runShortlist, ShortlistConfig } from './shortlist.ts';
+import { validateShortlist } from './shortlist-validation.ts';
+
 process.umask(0o077);
-const {positionals,values:v}=parseArgs({allowPositionals:true,options:{split:{type:'string'},input:{type:'string'},rubric:{type:'string',default:'config/rubric.json'},manifest:{type:'string'},'fetch-github':{type:'boolean'},'preview-redacted':{type:'boolean'},'evidence-only':{type:'boolean'},demo:{type:'boolean'},'approve-preview':{type:'string'},'allow-model':{type:'boolean'},format:{type:'string',default:'csv'},team:{type:'string'},help:{type:'boolean'}}});
-async function main(){
- const command=positionals[0];if(v.help||!command){console.log('evaluate --input FILE [--demo | --preview-redacted | --allow-model --approve-preview HASH] [--manifest FILE --fetch-github]\nanalyze --input FILE\ncalibrate --input RUN_DIRECTORY\ncompare --input RUN_DIRECTORY\nexport --format csv\ndelete-team --team ORIGINAL_CODE\nprune');return;}
- if(command==='benchmark-init'){if(!v.input)throw Error('--input run required');console.log(JSON.stringify(await benchmarkTemplate(v.input),null,2));return;}
- if(command==='benchmark'){if(!v.input||!['calibration','holdout'].includes(v.split||''))throw Error('--input and --split calibration|holdout required');console.log(JSON.stringify(await runBenchmark(v.input,v.split as 'calibration'|'holdout'),null,2));return;}
- if(command==='analyze'){if(!v.input)throw Error('--input required');const result=analyze(await load(v.input));console.log(JSON.stringify(result,null,2));return;}
- if(command==='calibrate'||command==='compare'){if(!v.input)throw Error('--input run directory required');const rubric=Rubric.parse(await load(v.rubric!));console.log(JSON.stringify(await (command==='calibrate'?prepareCalibration(v.input,rubric):compareCalibration(v.input,rubric)),null,2));return;}
- const data=safeDataDir(process.env.DATA_DIR||'data');await privateDir(data);
- if(command==='prune'){console.log(`Removed ${await prune(data)} expired runs.`);return;}
- if(command==='delete-team'){if(!v.team)throw Error('--team required');console.log(`Removed ${await removeTeam(data,v.team)} stored team entries. External exports and backups are separate.`);return;}
- if(command==='export'){if(v.format!=='csv')throw Error('Only CSV is supported');const rows=[['run','team_alias','mode','score','assessable_criteria','summary','generated_at']];for(const folder of await runFolders(data)){const meta=await load(join(folder,'metadata.json'));if(Date.parse(meta.expiresAt)<=Date.now())continue;for(const alias of Object.keys(meta.mapping)){try{const r=await load(join(folder,alias,'report.json'));rows.push([meta.run,alias,r.mode,r.score??'',r.assessableCriteria,r.assessment.summary,r.generatedAt]);}catch{}}}console.log(rows.map(row=>row.map(csvCell).join(',')).join('\r\n'));return;}
- if(command!=='evaluate'||!v.input)throw Error('Use evaluate --input FILE');
- const retention=Number(process.env.RETENTION_DAYS||(v.demo?'1':''));if(!Number.isInteger(retention)||retention<1||retention>365)throw Error('Set RETENTION_DAYS (1–365) before importing data');
- const rubric=Rubric.parse(await load(v.rubric!));const catalog=Catalog.parse(await load('config/challenges.json'));const evidenceOnly=v['evidence-only']||!rubric.approved;
- const teams=importCsv(await readFile(v.input,'utf8'));if(v.manifest)await addSources(teams,v.manifest,!!v['fetch-github']);
- // Cross-member and cross-team identity dictionary: never leak another imported applicant in a quotation.
- const identities=[...new Set(teams.flatMap(t=>t.identities))];for(const team of teams)team.identities=identities;
- const model=v.demo?'demo-no-model':process.env.LLM_MODEL||'UNCONFIGURED';const prepared=teams.map(t=>{const context=challengeContext(t.sources,catalog);t.warnings.push(...context.warnings);const sources=sanitize(t);const body=requestBody(sources,rubric,evidenceOnly,model,context);if(JSON.stringify(body).length>120000)throw Error('Team evidence exceeds model payload budget; shorten locally and review again');assertPrivate(JSON.stringify(body),identities);return {team:t,sources,body,context,hash:fingerprint(body,rubric)};});
- const base=process.env.LLM_BASE_URL||'https://openrouter.ai/api/v1';const previewHash=hash({provider:base,teams:prepared.map(x=>x.hash)});
- if(!v.demo&&!v['preview-redacted']&&(!v['allow-model']||v['approve-preview']!==previewHash))throw Error('Live run blocked. Generate --preview-redacted, inspect ALL team previews, then use --allow-model --approve-preview with its hash.');
- const run='run-'+randomUUID();const directory=join(data,run);await privateDir(directory);const meta={run,createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+retention*86400000).toISOString(),mapping:Object.fromEntries(teams.map(t=>[t.alias,t.code])),rubric,catalogVersion:catalog.version,catalogSourceHash:catalog.source.sha256,previewHash};await save(join(directory,'metadata.json'),meta);
- let failures=0;
- for(const p of prepared){const folder=join(directory,p.team.alias);await privateDir(folder);await save(join(folder,'preview.json'),{request:p.body,inputHash:p.hash,warnings:p.team.warnings,notice:'Inspect for unknown names, addresses and indirect identifiers. Add manifest redact values or remove sensitive source text, then preview again.'});if(v['preview-redacted'])continue;
- try{let raw:unknown,usage:number|null=null;if(v.demo){raw={summary:'DEMO: no model assessment. This verifies the pipeline only.',evidence:p.sources.filter(s=>s.text.length>=5).slice(0,3).map((s,i)=>({id:`E${i+1}`,source:s.id,quote:s.text.slice(0,250),interpretation:'Self-reported source excerpt; not independently verified.'})),ratings:[],unknowns:['Capability has not been assessed in demo mode.'],questions:['What did each member personally build or test?']};}else{const result=await invoke(p.body,identities,base,process.env.LLM_API_KEY||'',Number(process.env.LLM_TIMEOUT_MS||60000));raw=result.raw;usage=result.usage;}
- const assessment=validateReport(raw,p.sources,rubric,!!evidenceOnly||!!v.demo);if(!v.demo)validateGrounding(assessment,p.sources,rubric,p.context);assertPrivate(JSON.stringify(assessment),identities);const report={run,team:p.team.alias,mode:v.demo?'demo':evidenceOnly?'evidence-only':'scored',score:v.demo?null:score(assessment,rubric),assessment,assessableCriteria:assessment.ratings.filter(x=>x.rating!==null).length,criterionCount:rubric.criteria.length,sourceCount:p.sources.length,formVersion:p.team.formVersion,warnings:p.team.warnings,humanReviewRequired:true,model,provider:v.demo?null:new URL(base).origin,inputHash:p.hash,rubricVersion:rubric.version,catalogVersion:catalog.version,promptVersion:PROMPT_VERSION,maskVersion:MASK_VERSION,generatedAt:new Date().toISOString(),tokens:usage};await save(join(folder,'report.json'),report);await writeFile(join(folder,'report.txt'),`${p.team.alias} | ${report.mode}\nScore: ${report.score??'Not assigned'}\n\n${assessment.summary}\n\nChallenge assessment:\n${assessment.challengeFit?JSON.stringify(assessment.challengeFit,null,2):'Not assessed in demo mode.'}\n\n${assessment.evidence.map(e=>`${e.source}: ${e.quote}\n${e.interpretation}`).join('\n\n')}\n\nQuestions:\n${assessment.questions.join('\n')}\n\nCriterion ratings:\n${assessment.ratings.map(r=>`${r.criterion}: ${r.rating??'Insufficient evidence'}/4 — ${r.reason} [${r.evidenceIds.join(', ')}]\nAnchor: ${r.anchor??'Not assigned'}\nSupport: ${r.support??''}\nMissing: ${(r.missing??[]).join('; ')}\nContradictions: ${(r.contradictions??[]).join('; ')}`).join('\n')||'Not scored in this mode.'}\n\nUnknowns:\n${assessment.unknowns.join('\n')}\n\nWarnings:\n${p.team.warnings.join('\n')}\n\nHuman review required.\n`,{mode:0o600,flag:'wx'});
- }catch{failures++;await save(join(folder,'error.json'),{error:'Evaluation failed validation or provider request. No successful report saved. Check configuration and sanitized sources; retry explicitly.'});}}
- console.log(`${v['preview-redacted']?'Preview':'Evaluation'} saved: ${directory}\nPreview hash: ${previewHash}\nTeams: ${teams.length}; failed: ${failures}. ${evidenceOnly?'Rubric pending/evidence-only: no scores.':''}`);if(failures)process.exitCode=1;
+
+const { positionals, values: args } = parseArgs({
+  allowPositionals: true,
+  options: {
+    input: { type: 'string' },
+    split: { type: 'string' },
+    rubric: { type: 'string', default: 'config/rubric.json' },
+    config: { type: 'string', default: 'config/shortlist.json' },
+    manifest: { type: 'string' },
+    resume: { type: 'string' },
+    'fetch-github': { type: 'boolean' },
+    'include-cvs': { type: 'boolean' },
+    'preview-redacted': { type: 'boolean' },
+    'evidence-only': { type: 'boolean' },
+    demo: { type: 'boolean' },
+    'approve-preview': { type: 'string' },
+    'allow-model': { type: 'boolean' },
+    format: { type: 'string', default: 'csv' },
+    team: { type: 'string' },
+    help: { type: 'boolean' },
+  },
+});
+
+const HELP = [
+  'evaluate --input FILE (--demo | --preview-redacted | --allow-model --approve-preview HASH)',
+  '         [--resume RUN_DIR] [--manifest FILE [--include-cvs] [--fetch-github]]',
+  'shortlist --input RUN_DIR [--config config/shortlist.json]   (approved rubric only)',
+  'benchmark-shortlist --input VALIDATION.json',
+  'analyze --input FILE',
+  'calibrate --input RUN_DIR',
+  'compare --input RUN_DIR',
+  'benchmark-init --input RUN_DIR',
+  'benchmark --input BENCHMARK.json --split calibration|holdout',
+  'export --format csv',
+  'delete-team --team ORIGINAL_CODE',
+  'prune',
+].join('\n');
+
+function print(value: unknown): void {
+  console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
 }
-main().catch(()=>{console.error('Command failed. Check input structure, private DATA_DIR, retention, rubric, provider configuration and preview authorization. Run --help for options. No raw applicant data is printed.');process.exitCode=1;});
+
+function required(value: string | undefined, name: string): string {
+  if (!value) fail('usage', `${name} is required. Run --help for options.`);
+  return value;
+}
+
+function runMode(): RunMode {
+  if (args.demo) return 'demo';
+  if (args['preview-redacted']) return 'preview';
+  return 'live';
+}
+
+function retentionDays(): number {
+  const value = Number(process.env.RETENTION_DAYS ?? (args.demo ? '1' : ''));
+  if (!Number.isInteger(value) || value < 1 || value > 365) {
+    fail('retention_invalid', 'Set RETENTION_DAYS (1–365) before importing data');
+  }
+  return value;
+}
+
+async function exportCsv(data: string): Promise<string> {
+  if (args.format !== 'csv') fail('usage', 'Only CSV is supported');
+  const rows: unknown[][] = [
+    ['run', 'team_alias', 'mode', 'score', 'assessable_criteria', 'summary', 'generated_at'],
+  ];
+  let unreadable = 0;
+  for (const folder of await runFolders(data)) {
+    const meta = await loadMetadata(folder);
+    if (isExpired(meta)) continue;
+    for (const alias of Object.keys(meta.mapping)) {
+      const parsed = StoredReport.safeParse(
+        await load(join(folder, alias, 'report.json')).catch((error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+          throw error;
+        }),
+      );
+      if (!parsed.success) {
+        unreadable++;
+        continue;
+      }
+      const r = parsed.data;
+      rows.push([
+        meta.run,
+        alias,
+        r.mode,
+        r.score ?? '',
+        r.assessableCriteria,
+        r.assessment.summary,
+        r.generatedAt,
+      ]);
+    }
+  }
+  if (unreadable) console.error(`${String(unreadable)} team folders had no valid report.`);
+  return csvTable(rows);
+}
+
+async function runEvaluate(data: string): Promise<void> {
+  const summary = await evaluate({
+    input: required(args.input, '--input'),
+    rubricPath: args.rubric,
+    catalogPath: 'config/challenges.json',
+    dataDir: data,
+    retentionDays: retentionDays(),
+    mode: runMode(),
+    evidenceOnly: args['evidence-only'] ?? false,
+    approvePreview: args['allow-model'] ? args['approve-preview'] : undefined,
+    manifest: args.manifest,
+    fetchGithub: args['fetch-github'] ?? false,
+    includeCvs: args['include-cvs'] ?? false,
+    resume: args.resume,
+    env: process.env,
+    log: (line) => {
+      console.error(line);
+    },
+  });
+  const review = summary.needsHumanReview;
+  print(
+    [
+      `${runMode() === 'preview' ? 'Preview' : 'Evaluation'} saved: ${summary.runDir}`,
+      `Preview hash: ${summary.previewHash}`,
+      `Teams: ${String(summary.teams)}; evaluated: ${String(summary.evaluated)}; ` +
+        `already done (resume): ${String(summary.resumedSkipped)}; ` +
+        `failed: ${String(summary.failed)}; needs human review: ${String(review.length)}.`,
+      ...review.map((r) => `  ${r.alias}: ${r.reasons.join('; ')}`),
+      summary.evidenceOnly ? 'Rubric pending/evidence-only: no scores.' : '',
+      summary.failed ? `Retry failed teams with --resume ${summary.runDir}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+  if (summary.failed) process.exitCode = 1;
+}
+
+async function main(): Promise<void> {
+  const command = positionals[0];
+  if (args.help || !command) {
+    print(HELP);
+    return;
+  }
+  switch (command) {
+    case 'analyze':
+      print(analyze(await load(required(args.input, '--input'))));
+      return;
+    case 'benchmark-init':
+      print(await benchmarkTemplate(required(args.input, '--input')));
+      return;
+    case 'benchmark': {
+      const split = args.split;
+      if (split !== 'calibration' && split !== 'holdout') {
+        fail('usage', '--split calibration|holdout is required');
+      }
+      print(await runBenchmark(required(args.input, '--input'), split));
+      return;
+    }
+    case 'benchmark-shortlist':
+      print(await validateShortlist(required(args.input, '--input')));
+      return;
+    case 'calibrate':
+    case 'compare': {
+      const rubric = Rubric.parse(await load(args.rubric));
+      const folder = required(args.input, '--input');
+      const run = command === 'calibrate' ? prepareCalibration : compareCalibration;
+      print(await run(folder, rubric));
+      return;
+    }
+    case 'shortlist': {
+      const config = ShortlistConfig.parse(await load(args.config));
+      const { folder, result } = await runShortlist(required(args.input, '--input'), config);
+      print(
+        `Shortlist files: ${folder}\nRanked: ${String(result.ranked.length)}; ` +
+          `needs human review: ${String(result.needsHumanReview.length)}. ` +
+          'Organisers record the final decision in decisions.csv.',
+      );
+      return;
+    }
+    default:
+      break;
+  }
+  const data = safeDataDir(process.env.DATA_DIR ?? 'data');
+  await privateDir(data);
+  switch (command) {
+    case 'prune':
+      print(`Removed ${String(await prune(data))} expired runs.`);
+      return;
+    case 'delete-team': {
+      const count = await removeTeam(data, required(args.team, '--team'));
+      print(
+        `Removed ${String(count)} stored team entries. External exports and backups are ` +
+          'separate.',
+      );
+      return;
+    }
+    case 'export':
+      process.stdout.write(await exportCsv(data));
+      return;
+    case 'evaluate':
+      await runEvaluate(data);
+      return;
+    default:
+      fail('usage', `Unknown command. Run --help for options.`);
+  }
+}
+
+main().catch((error: unknown) => {
+  const detail =
+    error instanceof EvaluatorError
+      ? `[${error.code}] ${error.message}`
+      : `[${reasonOf(error)}] Check input structure, private DATA_DIR, retention, rubric, ` +
+        'provider configuration and preview authorization.';
+  console.error(`Command failed ${detail} No raw applicant data is printed.`);
+  process.exitCode = 1;
+});

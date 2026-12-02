@@ -1,11 +1,11 @@
 {
-  "version": "draft-v2",
+  "version": "draft-v3",
   "approved": false,
   "criteria": [
     {
       "id": "execution",
       "label": "Demonstrated execution",
-      "definition": "Specific personal contributions to relevant past work.",
+      "definition": "Specific personal contributions to relevant past work, from best_project, hackathon_experience and fintech_experience. Not the number of projects or hackathons.",
       "weight": null,
       "anchors": [
         "Described work explicitly shows no relevant personal contribution.",
@@ -18,7 +18,7 @@
     {
       "id": "problem",
       "label": "Track and challenge relevance",
-      "definition": "How directly the proposed idea addresses the selected official challenge and intended user problem; no reward for keyword overlap or technical complexity.",
+      "definition": "How directly the proposed idea (team_idea, prototype_plan) addresses the selected official challenge and intended user problem; no reward for keyword overlap or technical complexity.",
       "weight": null,
       "anchors": [
         "The proposal clearly addresses an unrelated problem.",
@@ -31,7 +31,7 @@
     {
       "id": "feasibility",
       "label": "Prototype feasibility",
-      "definition": "A manageable planned deliverable and testing approach, not past achievements.",
+      "definition": "A manageable planned deliverable and testing approach in prototype_plan, not past achievements.",
       "weight": null,
       "anchors": [
         "Plan explicitly depends on unavailable resources with no alternative.",
@@ -44,7 +44,7 @@
     {
       "id": "data_ai",
       "label": "Data and AI approach",
-      "definition": "A suitable AI task and public or synthetic data plan.",
+      "definition": "A suitable AI task and a public or synthetic data plan, as described in team_idea and prototype_plan. The form has no separate data question, so judge only what these answers say.",
       "weight": null,
       "anchors": [
         "Approach explicitly requires prohibited customer data with no alternative.",
@@ -57,7 +57,7 @@
     {
       "id": "coverage",
       "label": "Team coverage",
-      "definition": "Responsibilities and combined capabilities relative to the proposed work.",
+      "definition": "Members' stated roles (team_role), responsibilities (responsibility) and skills relative to the proposed work. Team size alone earns nothing.",
       "weight": null,
       "anchors": [
         "Stated responsibilities explicitly leave essential work unassigned without a plan.",
