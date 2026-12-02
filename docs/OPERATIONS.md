@@ -152,3 +152,12 @@ node scripts/measure-timing.ts 500
 ```
 
 Mocked-model overhead only. See [LOCAL_MODEL.md](LOCAL_MODEL.md) for model timing.
+
+## Development checks
+
+```sh
+npm test && npm run typecheck && npm run lint && npm run format:check
+```
+
+`npm run lint` includes a 100-character line check for code and Markdown. CI
+(`.github/workflows/ci.yml`) runs the same checks on Node 24 for every push and pull request.

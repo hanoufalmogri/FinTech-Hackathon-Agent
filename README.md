@@ -1,94 +1,179 @@
 # Dal × Barq Team Evaluator
 
-A command-line tool that helps the organisers of the Dal × Barq FinTech hackathon review team
-applications and propose a shortlist of about 200 teams for the online qualification phase.
+Reviews team applications for the Dal × Barq FinTech Hackathon and helps organisers shortlist about
+200 teams for the online phase.
 
-## Status — read this first
+## Overview
 
-- **Unvalidated.** The tool has never been run on a real model or on real applications. Every test
-  uses synthetic data and a mocked model.
-- **Rubric unapproved.** `config/rubric.json` has `approved: false` and every weight is `null`.
-  Until the organisers approve criteria, anchors and weights, the tool only collects evidence: no
-  ratings, no scores, no ranking.
-- **Shortlist settings unset.** Band sizes, tie-break order and quotas in `config/shortlist.json`
-  are placeholders for the organisers to decide.
-- **Ratings are unproven** until the human comparison in
-  [docs/VALIDATION_PLAN.md](docs/VALIDATION_PLAN.md) has been run and passed.
+The evaluator reads the website's internal dashboard export and reviews each team against Barq's
+official challenges. For every team it produces quoted evidence, a challenge-fit assessment and
+questions for reviewers. Once the organisers approve the rubric, it also scores and ranks the teams
+and proposes a shortlist.
 
-## What it does
+Organisers make every decision. The tool writes a decisions file where they record their own
+decision and reason for each team.
 
-- Reads the website's **internal** dashboard export (one row per member) and groups members into
-  teams.
-- Sends teams with incomplete registrations, conflicting rows or missing required answers to a
-  **needs human review** list instead of evaluating them.
-- Masks names, name parts, contact details, team names, cities, universities and employers, then
-  blocks any request where a known identifier or contact pattern survives.
-- Writes a redacted preview of every request. A model run needs the hash of that reviewed preview.
-- Makes one call per team to a **local** model, then checks every quote against the masked source
-  text and every rating against the rubric's anchors and Barq's official challenge text.
-- With an approved rubric: computes a weighted score, ranks teams with a documented tie rule, splits
-  them into three bands and writes a decisions CSV for the organisers to fill in.
+## Features
 
-## What it does not do
+- **Reads the dashboard export directly.** One row per member; teams are grouped automatically.
+- **Checks each idea against the official challenge text.** Every quote is verified word for word.
+- **Masks names and contact details** before any model sees the text, in Arabic and English.
+- **Runs on a local model.** Application answers never leave the machine.
+- **Sends incomplete or unclear teams to human review** instead of scoring them.
+- **Ranks teams in three bands** (clearly in, borderline, clearly out), with optional track and
+  challenge quotas.
+- **Keeps a full record behind every decision:** rank, criterion scores, quotes and versions.
+- **Compares the agent with human reviewers** using blind rating packets and agreement statistics.
 
-- It does not accept, reject, notify or contact anyone, and it never writes to the website or its
-  database.
-- It does not treat a missing answer as zero: an unassessable criterion means "not enough evidence",
-  and such a team goes to human review rather than being ranked.
-- It does not use status, demographics, education, years of experience, marketing fields or dates
-  (full list in [docs/PRIVACY.md](docs/PRIVACY.md)).
-- It does not choose the 30–50 teams for the in-person phase. That is a separate, later agent which
-  must not use this stage's scores as input.
+## Status
 
-## Run it locally
+- The rubric is not approved yet, so the tool runs in evidence-only mode: no scores, no ranking.
+- It has not yet been validated against human reviewers. See
+  [docs/VALIDATION_PLAN.md](docs/VALIDATION_PLAN.md).
 
-Requires Node.js 24+.
+## Getting started
 
-```sh
+### Requirements
+
+- Node.js 24 or later
+- [Ollama](https://ollama.com), running on the same machine
+
+### Installation
+
+```bash
 npm install
-npm test && npm run typecheck && npm run lint && npm run format:check
+cp .env.example .env
 npm run evaluate -- --input fixtures/applications.csv --demo
-npm run evaluate -- --input fixtures/applications.csv --preview-redacted
 ```
 
-`--demo` and `--preview-redacted` make no model call. For a real run, read
-[docs/OPERATIONS.md](docs/OPERATIONS.md) and [docs/LOCAL_MODEL.md](docs/LOCAL_MODEL.md) first.
+The last command runs the pipeline on six invented teams without calling a model: two are evaluated,
+four go to human review. Then edit `.env` and set `LLM_MODEL` and `RETENTION_DAYS`
+([Configuration](#configuration)).
 
-## Privacy model and its limits
+### Local model
 
-- The default model endpoint is the local loopback address `http://127.0.0.1:11434/v1` (Ollama). Any
-  other endpoint is refused unless `ALLOW_REMOTE_PROVIDER=yes` is set. That needs the organisers'
-  written approval and an updated privacy notice. CVs are off by default, need `--include-cvs`, and
-  are always refused for a non-local endpoint.
-- **Masking cannot catch** nicknames or name spellings that are not in the export, a name glued into
-  a longer lower-case word (`nouraalotaibi`), rare achievements ("the only woman to win the 2025 X
-  award"), and indirect clues (a small employer, a named relative, a unique project). The gate only
-  knows the identifiers it was given.
-- **The redacted preview is mandatory.** A person must read every team's preview before approving a
-  run.
+Start Ollama with a context window of at least 16k tokens. A smaller window silently cuts long
+applications.
 
-Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+```bash
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+ollama pull qwen2.5:14b-instruct
+```
 
-## Documents
+Then set `LLM_MODEL=qwen2.5:14b-instruct` in `.env`. Model choice and timing:
+[docs/LOCAL_MODEL.md](docs/LOCAL_MODEL.md).
 
-- [docs/REVIEWER_GUIDE.md](docs/REVIEWER_GUIDE.md) — for organisers: reading a report and recording
-  a decision.
-- [docs/SHORTLIST.md](docs/SHORTLIST.md) — ranking, tie rule, bands, quotas, decision records.
-- [docs/VALIDATION_PLAN.md](docs/VALIDATION_PLAN.md) — what must happen before real use.
-- [docs/PRIVACY.md](docs/PRIVACY.md) — fields, masking rules, retention and deletion.
-- [docs/LOCAL_MODEL.md](docs/LOCAL_MODEL.md) — recommended local model, limits and timing.
-- [docs/OPERATIONS.md](docs/OPERATIONS.md) — every command, saved files, calibration, benchmark.
-- [docs/ROADMAP.md](docs/ROADMAP.md) — statistical evaluation roadmap and design notes.
+## Usage
 
-## Repository layout
+1. **Export** the internal CSV from the website dashboard. Not "Export for Barq": it has no `mobile`
+   column and is refused.
+2. **Preview** what will be sent. No model call; prints a preview hash. Check every
+   `TEAM-xxx/preview.json` for names or contact details.
+   `npm run evaluate -- --input export.csv --preview-redacted`
+3. **Run** the model on the approved preview. Add `--resume data/run-ID` to retry failed teams.
+   `npm run evaluate -- --input export.csv --allow-model --approve-preview HASH`
+4. **Read** each team's `report.txt` ([reviewer guide](docs/REVIEWER_GUIDE.md)).
+5. **Shortlist**, once the rubric is approved: `npm run shortlist -- --input data/run-ID`
+6. **Export** a summary CSV: `npm run --silent export -- --format csv > summary.csv`
+7. **Delete** one team's stored data, or every expired run:
+   `npm run delete-team -- --team ORIGINAL_CODE` and `npm run prune`
 
-`tests/schema.test.ts` fails if this list and the files in `src/` differ.
+Optional: `--manifest FILE` adds CVs (`--include-cvs`) and public GitHub READMEs (`--fetch-github`).
+See [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
+### Columns the tool uses
+
+| Use                      | Columns                                                         |
+| ------------------------ | --------------------------------------------------------------- |
+| Team evidence (masked)   | `team_idea`, `prototype_plan`, `worked_together_details`        |
+| Challenge choice         | `track`, `challenge_1`, `challenge_2`                           |
+| Member evidence (masked) | `team_role`, `responsibility`, `skills`, `best_project`         |
+|                          | `hackathon_experience`, `fintech_experience`                    |
+| Masking only, never sent | `name_ar`, `name_en`, `email`, `mobile`, `city`, `university`   |
+|                          | `employer`, `team_name`, `profile_urls`                         |
+| Local checks, never sent | `team_code`, `team_size`, `members_registered`, `team_complete` |
+|                          | `is_leader`                                                     |
+
+Every other column is never used. Full list: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Output
+
+Each run is a private folder `data/run-…/`:
+
+| File                                 | Contents                                                |
+| ------------------------------------ | ------------------------------------------------------- |
+| `metadata.json`                      | Alias-to-team-code mapping, expiry date, review list    |
+| `TEAM-xxx/preview.json`              | The exact masked request sent to the model              |
+| `TEAM-xxx/report.txt`                | Readable report for reviewers                           |
+| `TEAM-xxx/report.json`               | The same report for tools                               |
+| `TEAM-xxx/error.json`                | Failure reason code, if the team failed                 |
+| `shortlist-…/decisions.csv`          | Rank, band, score; columns for the organiser's decision |
+| `shortlist-…/needs-human-review.csv` | Teams the tool did not rank, with the reason            |
+| `shortlist-…/decision-records.json`  | Per team: criterion scores, quotes, versions, summary   |
+| `shortlist-…/summary.json`           | Spread across tracks, challenges and answer language    |
+
+A `report.txt` from the synthetic fixture (`--demo` run, shortened):
+
+```text
+TEAM-002 | demo
+Score: Not assigned
+
+DEMO: no model assessment. This verifies the pipeline only.
+
+SOURCE-1: Group public app-store reviews into themes so support teams can see recurring problems.
+Self-reported source excerpt; not independently verified.
+
+Questions:
+What did each member personally build or test?
+
+Human review required.
+```
+
+A model run adds the challenge assessment and, with an approved rubric, a 0–4 rating per criterion
+with the matching anchor, missing evidence and contradictions.
+
+## Configuration
+
+Settings are read from `.env`.
+
+| Variable                | Default                     | Description                            |
+| ----------------------- | --------------------------- | -------------------------------------- |
+| `LLM_BASE_URL`          | `http://127.0.0.1:11434/v1` | Model endpoint (Ollama)                |
+| `LLM_MODEL`             | none                        | Model name; required for a model run   |
+| `LLM_API_KEY`           | none                        | Not needed for a local Ollama endpoint |
+| `LLM_TIMEOUT_MS`        | `60000`                     | Timeout in ms; `.env.example`: 180000  |
+| `ALLOW_REMOTE_PROVIDER` | empty                       | `yes` allows a non-local endpoint      |
+| `DATA_DIR`              | `data`                      | Where runs are stored                  |
+| `RETENTION_DAYS`        | none (`--demo`: 1)          | Days to keep a run (1–365); required   |
+
+`ALLOW_REMOTE_PROVIDER=yes` needs the organisers' written approval and an updated privacy notice.
+
+- `config/rubric.json`: criteria, 0–4 anchors, weights and the `approved` flag.
+- `config/challenges.json`: Barq's official tracks and challenges, with the source PDF's hash.
+- `config/shortlist.json`: target (200), band sizes, tie-break order and quotas.
+
+## How it works
+
+```
+Dashboard CSV ─► import & checks ─► mask ─► privacy gate ─► one model call ─► validate ─► report
+                       │                                                                    │
+                       ▼                                              (approved rubric)     ▼
+              needs human review                         score & shortlist ─► organiser decision
+```
+
+- **Checks:** incomplete teams, conflicting rows and missing required answers go to human review.
+- **Gate and validation:** the exact request is scanned for identifiers; every quote must exist in
+  the masked text and every rating must match its anchor.
+- **Shortlist:** weighted total, tie rule, bands and quotas
+  ([docs/SHORTLIST.md](docs/SHORTLIST.md)).
+
+### Project structure
 
 <!-- layout:start -->
 
 ```text
 src/core/errors.ts        Typed failure reason codes; messages never contain applicant content
-src/core/schema.ts        Dashboard export header and how every column is used
+src/core/schema.ts        Dashboard export columns and how every column is used
 src/core/types.ts         Team, member, source and review-flag types
 src/core/import.ts        Internal export reader, team grouping, review flags
 src/core/identity.ts      Masking dictionary: names, name parts, variants, organisations
@@ -113,4 +198,25 @@ src/cli.ts                Command-line entry point
 
 <!-- layout:end -->
 
-`src/core/` holds code the in-person-phase agent can reuse with its own rubric and inputs.
+`src/core/` is shared code that the later in-person-phase agent can reuse.
+
+## Privacy
+
+- **Local by default.** Non-local endpoints are refused, and CVs are never sent to one.
+- **Masking.** Names, name parts and spelling variants, contact details, team names, cities,
+  universities and employers are hidden before the preview.
+- **Final gate.** The exact request is scanned before sending; any known identifier blocks it.
+- **Human preview.** A person reads every team's preview before a run is approved.
+- **Retention.** Runs expire after `RETENTION_DAYS`; `prune` and `delete-team` remove stored data.
+
+Details, including what masking cannot catch: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Documentation
+
+- [Reviewer guide](docs/REVIEWER_GUIDE.md): reading a report and recording a decision.
+- [Operations](docs/OPERATIONS.md): every command, manifests, calibration and benchmarks.
+- [Shortlist](docs/SHORTLIST.md): ranking, tie rule, bands, quotas and decision records.
+- [Privacy](docs/PRIVACY.md): fields, masking rules, retention and deletion.
+- [Local model](docs/LOCAL_MODEL.md): recommended model, limits and timing.
+- [Validation plan](docs/VALIDATION_PLAN.md): what must happen before real use.
+- [Roadmap](docs/ROADMAP.md): statistical evaluation plan and design notes.

@@ -5,6 +5,8 @@ How the evaluator handles applicant data. Field lists are checked against `src/c
 
 ## Where data goes
 
+- The tool never writes to the website or its database, and never accepts, rejects, notifies or
+  contacts anyone. It reads an exported CSV file only.
 - Everything runs on the organiser's machine. The default model endpoint is the local loopback
   address `http://127.0.0.1:11434/v1` (Ollama).
 - A non-local endpoint is refused unless `ALLOW_REMOTE_PROVIDER=yes` is set. That setting needs the
