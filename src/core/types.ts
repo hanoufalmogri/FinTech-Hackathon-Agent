@@ -47,6 +47,11 @@ export interface Team {
 
 export interface ImportResult {
   teams: Team[];
-  /** Every identity in the file, so no team's text can leak another applicant's name. */
+  /**
+   * Global identities (all except team names), so no team's text can leak another applicant's
+   * name or contact details. Team names are team-scoped; see maskingIdentities().
+   */
   identities: IdentityEntry[];
+  /** Header warnings (unknown columns). Column names only, never applicant content. */
+  warnings: string[];
 }

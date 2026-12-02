@@ -6,6 +6,7 @@
 export type ReasonCode =
   | 'barq_sharing_export'
   | 'unexpected_header'
+  | 'missing_required_column'
   | 'duplicate_header'
   | 'csv_too_large'
   | 'row_count_out_of_range'

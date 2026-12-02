@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { challengeContext } from '../src/challenges.ts';
-import { importCsv } from '../src/core/import.ts';
+import { importCsv, maskingIdentities } from '../src/core/import.ts';
 import { invoke } from '../src/core/model.ts';
 import { sanitizeSources } from '../src/core/privacy.ts';
 import { fingerprint, PROMPT_VERSION, requestBody, systemPrompt } from '../src/prompt.ts';
@@ -28,12 +28,12 @@ test('system prompt text is byte-identical to the pre-refactor prompt', () => {
 });
 
 function build(): { hash: string; body: ReturnType<typeof requestBody> } {
-  const { teams, identities } = importCsv(fixtureCsv);
-  const team = teams[0];
+  const result = importCsv(fixtureCsv);
+  const team = result.teams[0];
   assert.ok(team);
   const context = challengeContext(team.sources, catalog);
   const body = requestBody(
-    sanitizeSources(team.sources, identities),
+    sanitizeSources(team.sources, maskingIdentities(team, result)),
     draftRubric,
     true,
     'm',
@@ -47,9 +47,11 @@ test('repeatability: the same input gives the same request hash and the same byt
   const second = build();
   assert.equal(first.hash, second.hash);
   const transport = mockTransport();
-  const { teams, identities } = importCsv(fixtureCsv);
-  assert.ok(teams[0]);
-  const context = challengeContext(teams[0].sources, catalog);
+  const result = importCsv(fixtureCsv);
+  const team = result.teams[0];
+  assert.ok(team);
+  const identities = maskingIdentities(team, result);
+  const context = challengeContext(team.sources, catalog);
   const baseline = requestBody([], draftRubric, true, 'm', context);
   for (const body of [first.body, second.body]) {
     await invoke(body, identities, {

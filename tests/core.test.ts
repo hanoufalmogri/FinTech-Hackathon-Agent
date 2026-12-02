@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agreement, analyze } from '../src/analysis.ts';
 import { Rubric, validateReport } from '../src/domain.ts';
-import { importCsv } from '../src/core/import.ts';
+import { importCsv, maskingIdentities } from '../src/core/import.ts';
 import { invoke, type InvokeOptions } from '../src/core/model.ts';
 import { assertPrivate, mask, sanitizeSources } from '../src/core/privacy.ts';
 import {
@@ -32,12 +32,6 @@ function options(transport: typeof fetch, model = 'mock'): InvokeOptions {
   };
 }
 
-const firstTeam = (): ReturnType<typeof importCsv>['teams'][number] => {
-  const team = importCsv(csv).teams[0];
-  assert.ok(team);
-  return team;
-};
-
 test('internal export groups members and preserves role evidence', () => {
   const { teams } = importCsv(`\ufeff${csv}`);
   assert.equal(teams.length, 6);
@@ -58,9 +52,10 @@ test('incomplete, duplicated and conflicting imports fail', () => {
   assert.deepEqual(reasons('TEAM-004'), ['incomplete_team']);
   assert.deepEqual(reasons('TEAM-005'), ['conflicting_team_fields']);
   assert.equal(teams.find((t) => t.alias === 'TEAM-005')?.sources.length, 0);
+  // Column order is no longer enforced, but a missing required column still fails.
   assert.throws(
-    () => importCsv(csv.replace('team_idea,prototype_plan', 'prototype_plan,team_idea')),
-    /exact order/,
+    () => importCsv(csv.replace('team_idea,prototype_plan', 'team_idea,prototype_plan_old')),
+    /missing required columns: prototype_plan/,
   );
 });
 
@@ -101,8 +96,10 @@ test('identity labels in extracted CVs removed even without supplied name', () =
 });
 
 test('CSV sensitive columns never become model sources', () => {
-  const { teams, identities } = importCsv(csv);
-  const serialized = JSON.stringify(teams.map((t) => sanitizeSources(t.sources, identities)));
+  const result = importCsv(csv);
+  const serialized = JSON.stringify(
+    result.teams.map((t) => sanitizeSources(t.sources, maskingIdentities(t, result))),
+  );
   for (const secret of [
     'noura.alotaibi@example',
     'Noura',
@@ -169,8 +166,10 @@ test('pending rubric never emits a score and approved weights validated', () => 
 });
 
 test('model receives one masked request, no tools, and returns valid evidence', async () => {
-  const { identities } = importCsv(csv);
-  const team = firstTeam();
+  const imported = importCsv(csv);
+  const team = imported.teams[0];
+  assert.ok(team);
+  const identities = maskingIdentities(team, imported);
   const sources = sanitizeSources(team.sources, identities);
   const body = requestBody(sources, rubric, true, 'mock');
   let calls = 0;

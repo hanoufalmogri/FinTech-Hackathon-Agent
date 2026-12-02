@@ -13,8 +13,14 @@ import {
   type ChallengeContext,
 } from './challenges.ts';
 import { EvaluatorError, fail, reasonOf } from './core/errors.ts';
-import { compileIdentities, type IdentityEntry, type IdentityMatcher } from './core/identity.ts';
-import { importCsv, needsReview } from './core/import.ts';
+import {
+  combineMatchers,
+  compileIdentities,
+  type IdentityEntry,
+  type IdentityMatcher,
+  type MatcherSet,
+} from './core/identity.ts';
+import { importCsv, needsReview, teamScopedIdentities } from './core/import.ts';
 import { invoke, resolveEndpoint, type ChatRequest, type Endpoint } from './core/model.ts';
 import { assertPrivate, hash, MASK_VERSION, sanitizeSources } from './core/privacy.ts';
 import {
@@ -71,6 +77,8 @@ export interface PreparedTeam {
   body: ChatRequest;
   baseline: ChatRequest;
   hash: string;
+  /** Run-wide identities plus this team's own team name. */
+  matcher: MatcherSet;
 }
 
 export interface EvaluateSummary {
@@ -91,7 +99,6 @@ interface RunContext {
   evidenceOnly: boolean;
   endpoint: Endpoint | null;
   model: string;
-  matcher: IdentityMatcher;
   directory: string;
   run: string;
 }
@@ -125,8 +132,9 @@ export function prepareTeam(
   evidenceOnly: boolean,
   model: string,
   catalog: ReturnType<typeof Catalog.parse>,
-  matcher: IdentityMatcher,
+  globalMatcher: IdentityMatcher,
 ): PreparedTeam {
+  const matcher = combineMatchers(globalMatcher, compileIdentities(teamScopedIdentities(team)));
   const context = challengeContext(team.sources, catalog);
   team.warnings.push(...context.warnings);
   const sources = sanitizeSources(team.sources, matcher);
@@ -137,7 +145,7 @@ export function prepareTeam(
     fail('payload_too_large', 'Team evidence exceeds the model payload budget; shorten locally');
   }
   assertPrivate(serialized, matcher, JSON.stringify(baseline));
-  return { team, sources, context, body, baseline, hash: fingerprint(body, rubric) };
+  return { team, sources, context, body, baseline, hash: fingerprint(body, rubric), matcher };
 }
 
 function reviewList(teams: Team[]): EvaluateSummary['needsHumanReview'] {
@@ -231,7 +239,7 @@ async function assess(
   if (ctx.options.mode === 'demo' || !ctx.endpoint)
     return { raw: demoReport(p.sources), tokens: null };
   const { env } = ctx.options;
-  const result = await invoke(p.body, ctx.matcher, {
+  const result = await invoke(p.body, p.matcher, {
     baseUrl: ctx.endpoint.baseUrl,
     allowRemote: env.ALLOW_REMOTE_PROVIDER === 'yes',
     apiKey: env.LLM_API_KEY ?? '',
@@ -248,7 +256,7 @@ async function evaluateTeam(ctx: RunContext, p: PreparedTeam): Promise<StoredRep
   const { raw, tokens } = await assess(ctx, p);
   const assessment = validateReport(raw, p.sources, ctx.rubric, ctx.evidenceOnly || demo);
   if (!demo) validateGrounding(assessment, p.sources, ctx.rubric, p.context);
-  assertPrivate(JSON.stringify(assessment), ctx.matcher, JSON.stringify(p.baseline));
+  assertPrivate(JSON.stringify(assessment), p.matcher, JSON.stringify(p.baseline));
   const mode = demo ? 'demo' : ctx.evidenceOnly ? 'evidence-only' : 'scored';
   return {
     run: ctx.run,
@@ -326,12 +334,12 @@ export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummar
     options.mode === 'demo' ? 'demo-no-model' : (options.env.LLM_MODEL ?? 'UNCONFIGURED');
 
   const imported = importCsv(await readFile(options.input, 'utf8'));
+  for (const warning of imported.warnings) options.log(warning);
   const extra: IdentityEntry[] = options.manifest
     ? await addSources(imported.teams, options.manifest, options)
     : [];
-  const identities = [...imported.identities, ...extra];
-  for (const team of imported.teams) team.identities = identities;
-  const matcher = compileIdentities(identities);
+  // Global identities; each team adds only its own team name in prepareTeam().
+  const matcher = compileIdentities([...imported.identities, ...extra]);
 
   const ready = imported.teams.filter((t) => !needsReview(t));
   const prepared = ready.map((t) => prepareTeam(t, rubric, evidenceOnly, model, catalog, matcher));
@@ -361,7 +369,6 @@ export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummar
     evidenceOnly,
     endpoint,
     model,
-    matcher,
     directory,
     run,
   };

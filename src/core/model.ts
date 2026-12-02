@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { EvaluatorError, fail } from './errors.ts';
 import { readBounded } from './http.ts';
-import type { IdentityInput, IdentityMatcher } from './identity.ts';
+import type { Identities } from './identity.ts';
 import { assertPrivate } from './privacy.ts';
 
 export const DEFAULT_BASE_URL = 'http://127.0.0.1:11434/v1';
@@ -162,7 +162,7 @@ function parseContent(text: string): { content: string; usage: number | null } {
  */
 export async function invoke(
   body: ChatRequest,
-  identities: readonly IdentityInput[] | IdentityMatcher,
+  identities: Identities,
   options: InvokeOptions,
 ): Promise<InvokeResult> {
   checkEndpoint(options.baseUrl, options.allowRemote);

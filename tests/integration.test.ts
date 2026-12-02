@@ -4,7 +4,7 @@ import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importCsv } from '../src/core/import.ts';
+import { importCsv, maskingIdentities } from '../src/core/import.ts';
 import { sanitizeSources } from '../src/core/privacy.ts';
 import { addSources } from '../src/core/sources.ts';
 import { fixtureCsv, root } from './helpers.ts';
@@ -49,14 +49,15 @@ test('PDF extraction is local and its identity line is masked', async () => {
       },
     ];
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest));
-    const { teams, identities } = importCsv(fixtureCsv);
+    const imported = importCsv(fixtureCsv);
+    const { teams } = imported;
     const extra = await addSources(teams, join(dir, 'manifest.json'), {
       includeCvs: true,
       fetchGithub: false,
     });
     const team = teams[0];
     assert.ok(team);
-    const cv = sanitizeSources(team.sources, [...identities, ...extra]).find(
+    const cv = sanitizeSources(team.sources, [...maskingIdentities(team, imported), ...extra]).find(
       (s) => s.kind === 'cv',
     );
     assert.ok(cv);

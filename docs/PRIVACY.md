@@ -47,7 +47,7 @@ Each member's answers, labelled `MEMBER-01`, `MEMBER-02`, …:
 
 <!-- fields:mask-only -->
 
-- `team_name` — the whole name, and each distinctive word in it
+- `team_name` — the whole name, and each distinctive word in it (masks that team's own text only)
 - `name_ar`, `name_en` — the full name and each name part
 - `email` — the address and the name parts before `@`
 - `mobile` — the number in any spacing or digit script
@@ -81,7 +81,7 @@ marketing data, and leaking earlier human decisions.
 - `years_of_experience` — not a criterion (see the open decision below)
 - `source`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer` — marketing data
 - `consent_share_profile` — sharing consent is not consent to AI processing
-- `profile_complete`, `cv_attached` — presence of optional material earns nothing
+- `cv_attached` — presence of optional material earns nothing
 
 <!-- /fields -->
 
@@ -104,6 +104,10 @@ Applied to every source before it reaches the preview or the model:
   Abdul Rahman, Abd Al-Rahman). «عبد» alone is never masked.
 - **Never masked alone:** parts shorter than two letters, and connecting words (بن، بنت، ابن، ابو،
   عبد، al, el, bin, bint, ibn, abu, abd, abdul).
+- **Scope:** person names, emails, phones, links, cities, universities, employers and team codes
+  mask every team's text, so no team can leak another applicant. A **team name masks only its own
+  team's text**: names made of ordinary words («أثر», «نبض التجار») would otherwise wipe those words
+  from every other team's answers.
 - **Team names, cities, universities, employers:** the whole value, plus each distinctive word.
   Numbers and a short stop list of generic words stay visible (فريق، team, the, university, bank,
   data, جامعة، شركة، …) so ordinary application text is not wiped out.
@@ -122,6 +126,8 @@ Applied to every source before it reaches the preview or the model:
 - Feminine forms of family names (العتيبية) — not added because they also match ordinary adjectives
   (الشهري would wipe شهرية, "monthly").
 - The name «علي» written as «على» — not masked, because «على» is the common preposition "on".
+- Another team's name mentioned in a team's answers (team names are team-scoped by design, so the
+  words of one team's name stay visible in other teams' text).
 - Rare achievements, a small or unusual employer named indirectly, relatives, unique projects or any
   other indirect clue.
 - Over-masking also happens: a name that is an ordinary word (نور, "light") is masked everywhere,

@@ -29,7 +29,8 @@ test('every export column is classified exactly once', () => {
   assert.equal(lists.length, new Set(lists).size);
   assert.deepEqual([...lists].sort(), [...EXPORT_HEADER].sort());
   for (const column of EXPORT_HEADER) assert.ok(fieldUse(column));
-  assert.equal(EXPORT_HEADER.length, 42);
+  assert.equal(EXPORT_HEADER.length, 41);
+  assert.ok(!(EXPORT_HEADER as readonly string[]).includes('profile_complete'));
 });
 
 test('required and optional answers are disjoint evidence fields', () => {
@@ -76,7 +77,7 @@ test('a missing required column fails; an empty required answer flags the team',
   const header = EXPORT_HEADER.join(',');
   assert.throws(
     () => importCsv(fixtureCsv.replace(header, header.replace(',responsibility', ''))),
-    /Missing: responsibility/,
+    /missing required columns: responsibility/,
   );
   const team6 = importCsv(fixtureCsv).teams.find((t) => t.alias === 'TEAM-006');
   assert.deepEqual(team6?.review, [

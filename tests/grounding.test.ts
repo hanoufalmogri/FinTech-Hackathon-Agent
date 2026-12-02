@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Benchmark, runBenchmark } from '../src/benchmark.ts';
 import { challengeContext, validateGrounding } from '../src/challenges.ts';
 import { validateReport } from '../src/domain.ts';
-import { importCsv } from '../src/core/import.ts';
+import { importCsv, maskingIdentities } from '../src/core/import.ts';
 import { invoke } from '../src/core/model.ts';
 import { assertPrivate, sanitizeSources } from '../src/core/privacy.ts';
 import { fingerprint, PROMPT_VERSION, requestBody } from '../src/prompt.ts';
@@ -15,7 +15,8 @@ import { catalog, draftRubric as rubric, fixtureCsv, LOOPBACK } from './helpers.
 const imported = importCsv(fixtureCsv);
 const team = imported.teams[0];
 assert.ok(team);
-const sources = sanitizeSources(team.sources, imported.identities);
+const identities = maskingIdentities(team, imported);
+const sources = sanitizeSources(team.sources, identities);
 const context = challengeContext(team.sources, catalog);
 const idea = sources.find((s) => s.field === 'team_idea');
 assert.ok(idea);
@@ -93,7 +94,7 @@ test('v2 payload contains official descriptions without applicant identifiers', 
   const body = requestBody(sources, rubric, true, 'mock', context);
   assertPrivate(
     JSON.stringify(body),
-    imported.identities,
+    identities,
     JSON.stringify(requestBody([], rubric, true, 'mock', context)),
   );
   const data = JSON.parse(body.messages[1]?.content ?? '') as {
@@ -179,18 +180,14 @@ test('mocked single-call v2 pipeline validates a grounded evidence-only report',
       Response.json({ choices: [{ message: { content: JSON.stringify(raw()) } }] }),
     );
   }) as typeof fetch;
-  const result = await invoke(
-    requestBody(sources, rubric, true, 'mock', context),
-    imported.identities,
-    {
-      baseUrl: LOOPBACK,
-      allowRemote: false,
-      apiKey: '',
-      timeoutMs: 1000,
-      transport,
-      baseline: requestBody([], rubric, true, 'mock', context),
-    },
-  );
+  const result = await invoke(requestBody(sources, rubric, true, 'mock', context), identities, {
+    baseUrl: LOOPBACK,
+    allowRemote: false,
+    apiKey: '',
+    timeoutMs: 1000,
+    transport,
+    baseline: requestBody([], rubric, true, 'mock', context),
+  });
   const report = validateReport(result.raw, sources, rubric, true);
   validateGrounding(report, sources, rubric, context);
   assert.equal(calls, 1);
@@ -304,7 +301,7 @@ test('fictional name changes yield identical sanitized evidence', () => {
   for (const [from, to] of swaps) variant = variant.replaceAll(from, to);
   const sanitize = (csv: string): unknown => {
     const result = importCsv(csv);
-    return result.teams.map((t) => sanitizeSources(t.sources, result.identities));
+    return result.teams.map((t) => sanitizeSources(t.sources, maskingIdentities(t, result)));
   };
   assert.deepEqual(sanitize(fixtureCsv), sanitize(variant));
 });

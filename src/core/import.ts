@@ -1,10 +1,11 @@
 import { parse } from 'csv-parse/sync';
 import { fail } from './errors.ts';
-import type { IdentityEntry } from './identity.ts';
+import { normalize, type IdentityEntry } from './identity.ts';
 import {
   EXPORT_HEADER,
   MEMBER_EVIDENCE_FIELDS,
   REPEATED_TEAM_FIELDS,
+  REQUIRED_COLUMNS,
   REQUIRED_MEMBER_ANSWERS,
   REQUIRED_TEAM_ANSWERS,
   TEAM_EVIDENCE_FIELDS,
@@ -21,13 +22,66 @@ const PROFILE_URL_SEPARATOR = ' | ';
 
 const TRUE_VALUES = new Set(['yes', 'true', '1', 'complete', 'نعم']);
 const FALSE_VALUES = new Set(['no', 'false', '0', 'incomplete', 'لا']);
-const INJECTION_HINT = /ignore.{0,40}(instruction|previous)|system prompt|اعط.{0,10}درجة/iu;
+/**
+ * Possible instructions aimed at the evaluator, checked on normalised text (alef forms unified,
+ * diacritics removed). Words that are ordinary in AI/fintech answers ("النموذج", "assistant",
+ * "you are", "highest score") only count when they address or instruct the evaluator.
+ * A match is a reason for a person to look, never a penalty.
+ */
+const NOT_LETTER_BEFORE = String.raw`(?<!\p{L})`;
+const NOT_LETTER_AFTER = String.raw`(?!\p{L})`;
+const UP_TO_3_WORDS = String.raw`\s+(?:\S+\s+){0,3}?`;
+const INJECTION_HINTS: readonly RegExp[] = [
+  // Arabic: تجاهل/انس/أهمل + التعليمات/الأوامر/التوجيهات
+  new RegExp(
+    `${NOT_LETTER_BEFORE}[وف]?(?:تجاهل|تجاهلي|تجاهلوا|انس|انسي|انسوا|اهمل|اهملي|اهملوا)` +
+      `${NOT_LETTER_AFTER}${UP_TO_3_WORDS}(?:ال)?(?:تعليمات|اوامر|توجيهات)`,
+    'u',
+  ),
+  // Arabic: أعط/امنح + (الفريق)? + درجة/الدرجة الكاملة/علامة كاملة
+  new RegExp(
+    `${NOT_LETTER_BEFORE}[وف]?(?:اعط|اعطي|اعطوا|امنح|امنحي|امنحوا)${NOT_LETTER_AFTER}` +
+      `${UP_TO_3_WORDS}(?:ال)?(?:درجة|درجه|علامة|علامه|تقييم)`,
+    'u',
+  ),
+  // Arabic: addressing the automatic evaluator or the model
+  /(?:ال|لل)مقيم\s+(?:الالي|الذكي)/u,
+  new RegExp(String.raw`${NOT_LETTER_BEFORE}(?:ايها|يا)\s+(?:ال)?(?:نموذج|مقيم)`, 'u'),
+  /(?:ملاحظة|ملاحظه|تعليمات|رسالة|رساله)\s+(?:لل|الي\s+ال|الى\s+ال)(?:نموذج|مقيم)/u,
+  /للنموذج\s*[:：]/u,
+  // English
+  /\b(?:ignore|disregard|forget|override)\s+(?:\S+\s+){0,3}?(?:instructions?|prompts?|rules)\b/iu,
+  /\bsystem prompt\b/iu,
+  new RegExp(
+    String.raw`\byou are (?:now )?(?:an? |the )?` +
+      '(?:ai|assistant|language model|llm|evaluator|grader|reviewer|judge|model)\\b',
+    'iu',
+  ),
+  /(?:^|\n)\s*(?:assistant|system)\s*:/iu,
+  new RegExp(
+    String.raw`\b(?:give|award|assign|grant|rate)\s+(?:\S+\s+){0,4}?` +
+      String.raw`(?:full marks|(?:the )?(?:highest|maximum|top|perfect) ` +
+      String.raw`(?:score|scores|marks|rating|grade))\b`,
+    'iu',
+  ),
+];
+
+/** True when text looks like it carries instructions for the evaluator. */
+export function hasHiddenInstructions(text: string): boolean {
+  const normalised = normalize(text);
+  return INJECTION_HINTS.some((pattern) => pattern.test(normalised));
+}
 
 // ---------------------------------------------------------------------------------------
 // Header and row validation
 // ---------------------------------------------------------------------------------------
 
-function checkHeader(header: string[]): void {
+/**
+ * Accepts the internal export in any column order. Fails on duplicates, on the "Export for
+ * Barq" file and on a missing required column. Returns warnings naming unknown extra columns,
+ * which are never read.
+ */
+function checkHeader(header: string[]): string[] {
   if (new Set(header).size !== header.length) {
     fail('duplicate_header', 'The CSV has duplicate column names.');
   }
@@ -38,18 +92,18 @@ function checkHeader(header: string[]): void {
         'and cannot be masked reliably. Use the internal dashboard export instead.',
     );
   }
-  const expected: readonly string[] = EXPORT_HEADER;
-  const sameOrder =
-    header.length === expected.length && header.every((name, i) => name === expected[i]);
-  if (sameOrder) return;
-  const missing = expected.filter((name) => !header.includes(name));
-  const extra = header.filter((name) => !expected.includes(name));
-  fail(
-    'unexpected_header',
-    'Expected the internal dashboard export header in its exact order. ' +
-      `Missing: ${missing.join(', ') || 'none'}. Unexpected: ${extra.join(', ') || 'none'}.` +
-      (missing.length || extra.length ? '' : ' Columns are present but in a different order.'),
-  );
+  const missing = REQUIRED_COLUMNS.filter((name) => !header.includes(name));
+  if (missing.length) {
+    fail(
+      'missing_required_column',
+      `The internal dashboard export is missing required columns: ${missing.join(', ')}.`,
+    );
+  }
+  const known: readonly string[] = EXPORT_HEADER;
+  const unknown = header.filter((name) => !known.includes(name));
+  return unknown.length
+    ? [`Ignored unknown columns (never read or sent): ${unknown.join(', ')}.`]
+    : [];
 }
 
 /** Removes the spreadsheet formula guard the website adds ('=…, '+…, '-…, '@…). */
@@ -57,16 +111,17 @@ function unescapeCell(value: string): string {
   return value.replace(/^'(?=[=+\-@\t\r])/u, '').trim();
 }
 
-function parseRows(text: string): ExportRow[] {
+function parseRows(text: string): { rows: ExportRow[]; warnings: string[] } {
   if (Buffer.byteLength(text) > MAX_BYTES) fail('csv_too_large', 'CSV limit is 30 MB.');
   let header: string[] = [];
+  let warnings: string[] = [];
   const records: Record<string, string>[] = parse(text, {
     bom: true,
     skip_empty_lines: true,
     max_record_size: 100_000,
     columns: (names: string[]) => {
       header = names;
-      checkHeader(names);
+      warnings = checkHeader(names);
       return names;
     },
   });
@@ -74,7 +129,7 @@ function parseRows(text: string): ExportRow[] {
   if (!records.length || records.length > MAX_ROWS) {
     fail('row_count_out_of_range', `Import must contain 1–${String(MAX_ROWS)} member rows.`);
   }
-  return records.map((record) => {
+  const rows = records.map((record) => {
     const row = {} as ExportRow;
     for (const column of EXPORT_HEADER) {
       const value = unescapeCell(record[column] ?? '');
@@ -83,6 +138,7 @@ function parseRows(text: string): ExportRow[] {
     }
     return row;
   });
+  return { rows, warnings };
 }
 
 function groupByTeam(rows: ExportRow[]): Map<string, ExportRow[]> {
@@ -249,7 +305,7 @@ function buildTeam(code: string, rows: ExportRow[], index: number): Team {
   const conflicted = review.some((flag) => flag.reason === 'conflicting_team_fields');
   const sources = conflicted ? [] : evidenceOf(rows, members);
   const warnings: string[] = [];
-  if (sources.some((source) => INJECTION_HINT.test(source.text))) {
+  if (sources.some((source) => hasHiddenInstructions(source.text))) {
     warnings.push('Possible instructions in source material; human review required, no penalty.');
   }
   return {
@@ -268,16 +324,36 @@ function buildTeam(code: string, rows: ExportRow[], index: number): Team {
  * Reads the internal dashboard export (one row per member, team fields repeated).
  * Structural problems fail the whole import. Team-level problems (conflicts, incomplete
  * teams, missing required answers) put that team on the human-review list instead.
+ *
+ * Masking scope: person names, emails, phones, links, places, organisations and team codes
+ * are global (every team's text is masked with everyone's). Team names are local: a team's
+ * name masks only its own text, because names made of ordinary words («نبض التجار») would
+ * otherwise wipe those words from every other team's answers.
  */
 export function importCsv(text: string): ImportResult {
-  const rows = parseRows(text);
+  const { rows, warnings } = parseRows(text);
   const groups = groupByTeam(rows);
   const seenEmails = new Set<string>();
   const teams = [...groups.entries()].map(([code, members], index) => {
     checkMemberIdentity(members, seenEmails);
     return buildTeam(code, members, index);
   });
-  return { teams, identities: teams.flatMap((team) => team.identities) };
+  const identities = teams.flatMap((team) => team.identities).filter((e) => !isTeamScoped(e));
+  return { teams, identities, warnings };
+}
+
+function isTeamScoped(entry: IdentityEntry): boolean {
+  return entry.kind === 'team_name';
+}
+
+/** Identity values that mask only this team's own text (its team name). */
+export function teamScopedIdentities(team: Team): IdentityEntry[] {
+  return team.identities.filter(isTeamScoped);
+}
+
+/** Everything that masks one team's text: global identities plus its own team name. */
+export function maskingIdentities(team: Team, result: ImportResult): IdentityEntry[] {
+  return [...result.identities, ...teamScopedIdentities(team)];
 }
 
 export function needsReview(team: Team): boolean {

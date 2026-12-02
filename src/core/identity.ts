@@ -540,17 +540,37 @@ export function compileIdentities(inputs: readonly IdentityInput[]): IdentityMat
   };
 }
 
+/**
+ * Several matchers applied one after another: the run-wide matcher (compiled once, shared by
+ * every team) and a small matcher for one team's own team name. Keeping them separate avoids
+ * compiling a copy of the large run-wide pattern for every team.
+ */
+export interface MatcherSet {
+  matchers: readonly IdentityMatcher[];
+}
+
+/** Anything the masker and the gate accept as "the identities to look for". */
+export type Identities = readonly IdentityInput[] | IdentityMatcher | MatcherSet;
+
+export function combineMatchers(...matchers: IdentityMatcher[]): MatcherSet {
+  return { matchers };
+}
+
 const cache = new WeakMap<readonly IdentityInput[], IdentityMatcher>();
 
-/** Compiles once per identity array; teams share one array per run. */
-export function matcherFor(inputs: readonly IdentityInput[] | IdentityMatcher): IdentityMatcher {
-  if (!Array.isArray(inputs)) return inputs as IdentityMatcher;
-  const list = inputs as readonly IdentityInput[];
-  const cached = cache.get(list);
-  if (cached) return cached;
-  const compiled = compileIdentities(list);
-  cache.set(list, compiled);
-  return compiled;
+/** Compiled matchers for the given identities; a plain array is compiled once and cached. */
+export function matchersFor(identities: Identities): readonly IdentityMatcher[] {
+  if (Array.isArray(identities)) {
+    const list = identities as readonly IdentityInput[];
+    let compiled = cache.get(list);
+    if (!compiled) {
+      compiled = compileIdentities(list);
+      cache.set(list, compiled);
+    }
+    return [compiled];
+  }
+  const single = identities as IdentityMatcher | MatcherSet;
+  return 'matchers' in single ? single.matchers : [single];
 }
 
 const JOINED_TOKEN = /[\p{L}\p{N}]+/gu;

@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { fail } from './errors.ts';
 import {
   countJoined,
-  matcherFor,
+  matchersFor,
   normalize,
   replaceJoined,
-  type IdentityInput,
+  type Identities,
   type IdentityMatcher,
 } from './identity.ts';
 
@@ -72,7 +72,7 @@ function maskContacts(text: string): string {
     .replace(PATTERNS.handle, MARK.handle);
 }
 
-function maskIdentities(text: string, matcher: IdentityMatcher): string {
+function maskWith(text: string, matcher: IdentityMatcher): string {
   let result = text;
   if (matcher.phones) result = result.replace(matcher.phones, MARK.number);
   if (matcher.phrases) result = result.replace(matcher.phrases, MARK.name);
@@ -84,10 +84,14 @@ function maskIdentities(text: string, matcher: IdentityMatcher): string {
  * Masks contact details and every known identity value and part. Returns normalised text.
  * Masking is a best effort: the redacted preview and assertPrivate() remain mandatory.
  */
-export function mask(text: string, identities: readonly IdentityInput[] | IdentityMatcher): string {
-  const matcher = matcherFor(identities);
-  const once = maskIdentities(maskContacts(normalize(text)), matcher);
-  return maskIdentities(maskContacts(once), matcher);
+function maskIdentities(text: string, matchers: readonly IdentityMatcher[]): string {
+  return matchers.reduce(maskWith, text);
+}
+
+export function mask(text: string, identities: Identities): string {
+  const matchers = matchersFor(identities);
+  const once = maskIdentities(maskContacts(normalize(text)), matchers);
+  return maskIdentities(maskContacts(once), matchers);
 }
 
 /** Undo JSON string escapes that would hide a word boundary (e.g. "\nNoura"). */
@@ -123,6 +127,13 @@ function cachedHits(text: string, matcher: IdentityMatcher): number {
   return hits;
 }
 
+function totalHits(text: string, matchers: readonly IdentityMatcher[], cached: boolean): number {
+  return matchers.reduce(
+    (sum, matcher) => sum + (cached ? cachedHits(text, matcher) : identityHits(text, matcher)),
+    0,
+  );
+}
+
 function identityHits(text: string, matcher: IdentityMatcher): number {
   return (
     count(matcher.words, text) +
@@ -140,15 +151,11 @@ function identityHits(text: string, matcher: IdentityMatcher): number {
  * official catalog). Matches that also occur there come from organiser-written text, so only
  * occurrences beyond the baseline count. Without a baseline every occurrence counts.
  */
-export function assertPrivate(
-  serialized: string,
-  identities: readonly IdentityInput[] | IdentityMatcher,
-  baseline = '',
-): void {
-  const matcher = matcherFor(identities);
+export function assertPrivate(serialized: string, identities: Identities, baseline = ''): void {
+  const matchers = matchersFor(identities);
   const text = scannable(serialized);
   const base = scannable(baseline);
-  if (identityHits(text, matcher) > cachedHits(base, matcher)) {
+  if (totalHits(text, matchers, false) > totalHits(base, matchers, true)) {
     fail('privacy_identity_detected', 'Privacy gate blocked a known identifier. Review locally.');
   }
   for (const pattern of GATE_PATTERNS) {
@@ -164,8 +171,8 @@ export function hash(value: unknown): string {
 
 export function sanitizeSources<T extends MaskableSource>(
   sources: readonly T[],
-  identities: readonly IdentityInput[] | IdentityMatcher,
+  identities: Identities,
 ): T[] {
-  const matcher = matcherFor(identities);
-  return sources.map((source) => ({ ...source, text: mask(source.text, matcher) }));
+  const matchers = { matchers: matchersFor(identities) };
+  return sources.map((source) => ({ ...source, text: mask(source.text, matchers) }));
 }

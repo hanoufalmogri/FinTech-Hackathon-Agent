@@ -2,6 +2,10 @@
  * The website's internal dashboard export, one row per member, team fields repeated.
  * This file is the single source of truth for how every column is used.
  * docs/PRIVACY.md is checked against it by tests/schema.test.ts.
+ *
+ * EXPORT_HEADER lists every column the tool knows, in the export's usual order. Column order
+ * is not enforced. REQUIRED_COLUMNS must be present; unknown extra columns are ignored with a
+ * warning and never read.
  */
 export const EXPORT_HEADER = [
   'team_code',
@@ -39,7 +43,6 @@ export const EXPORT_HEADER = [
   'profile_urls',
   'source',
   'consent_share_profile',
-  'profile_complete',
   'utm_source',
   'utm_medium',
   'utm_campaign',
@@ -107,7 +110,6 @@ export const NEVER_USED_FIELDS = [
   'years_of_experience',
   'source',
   'consent_share_profile',
-  'profile_complete',
   'utm_source',
   'utm_medium',
   'utm_campaign',
@@ -178,3 +180,11 @@ export function fieldUse(column: ExportColumn): FieldUse {
   if (!found) throw new Error(`Unclassified export column: ${column}`);
   return found[0];
 }
+
+/** Columns the tool uses or masks. Missing any of them fails the import. */
+export const REQUIRED_COLUMNS: readonly ExportColumn[] = [
+  ...TEAM_EVIDENCE_FIELDS,
+  ...MEMBER_EVIDENCE_FIELDS,
+  ...MASK_ONLY_FIELDS,
+  ...LOCAL_CHECK_FIELDS,
+];

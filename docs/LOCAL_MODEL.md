@@ -44,9 +44,9 @@ passed with the chosen model.
 `node scripts/measure-timing.ts N` runs N synthetic teams through import, masking, the privacy gate,
 the preview and the full pipeline with a mocked model. Measured on an Intel Core i7-9750H laptop:
 
-- 200 teams: about 1.6 s preview + 4.3 s run (≈ 22 ms per team).
-- 500 teams: about 7.0 s preview + 13.4 s run (≈ 27 ms per team).
-- 1,000 teams: about 18 s preview + 54 s run (≈ 54 ms per team).
+- 200 teams: about 1.7 s preview + 4.1 s run (≈ 21 ms per team).
+- 500 teams: about 6.3 s preview + 14.5 s run (≈ 29 ms per team).
+- 1,000 teams: about 19 s preview + 44 s run (≈ 44 ms per team).
 
 The cost per team grows with batch size because every team is masked against every applicant's
 identifiers. It stays small next to model time.
