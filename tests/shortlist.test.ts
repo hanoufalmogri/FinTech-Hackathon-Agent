@@ -176,6 +176,17 @@ test('quotas: maximums skip, minimums swap in, every change is explained', () =>
   assert.match(note('TEAM-B'), /track 1 maximum/);
   assert.match(note('TEAM-E'), /minimum/);
   assert.match(note('TEAM-D'), /removed to meet/);
+  // A minimum that cannot be met is reported, never silently dropped.
+  const impossible = { tracks: {}, challenges: { '9.9': { min: 1, max: null } } };
+  const lonely = [
+    ...teams,
+    report('TEAM-F', [0, 0, 0, 0, 1], { primaryChallenge: '9.9', inputHash: 'f' }),
+  ];
+  const tooMany = { tracks: {}, challenges: { '9.9': { min: 2, max: null } } };
+  assert.deepEqual(rankTeams(lonely, config({ target: 3, quotas: impossible })).unmetQuotas, []);
+  assert.deepEqual(rankTeams(lonely, config({ target: 3, quotas: tooMany })).unmetQuotas, [
+    'challenge 9.9 minimum 2 not met',
+  ]);
   // Default: no quota, pure rank order.
   const plain = rankTeams(teams, config({ target: 3 })).ranked.filter((t) => t.proposed);
   assert.deepEqual(

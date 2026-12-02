@@ -59,7 +59,8 @@ Default: none. To set minimums or maximums per track or challenge:
 The proposal fills places in rank order, skipping a team whose group has reached its maximum. It
 then meets each minimum by swapping in the best-ranked missing team of that group for the
 lowest-ranked proposed team whose groups can spare one. Every adjustment is written in the
-`quota_note` column.
+`quota_note` column. A minimum that cannot be met (for example too few scored teams in that group)
+is listed under `unmetQuotas` in `summary.json`; people decide what to do.
 
 ## Spread report
 

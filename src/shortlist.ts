@@ -75,6 +75,8 @@ export interface ShortlistResult {
   needsHumanReview: ReviewItem[];
   /** Always reported: proposed teams, and all scored teams for comparison. */
   spread: { proposed: Spread; allScored: Spread };
+  /** Quota minimums the proposal could not meet (e.g. too few eligible teams in a group). */
+  unmetQuotas: string[];
 }
 
 // ---------------------------------------------------------------------------------------
@@ -156,7 +158,7 @@ function countIn(ranked: RankedTeam[], group: string, config: ShortlistConfigTyp
  * then swap in the best-ranked missing teams for the lowest-ranked proposed teams whose
  * groups can spare one. Every adjustment is written into `quotaNote`.
  */
-export function applyQuotas(ranked: RankedTeam[], config: ShortlistConfigType): void {
+export function applyQuotas(ranked: RankedTeam[], config: ShortlistConfigType): string[] {
   for (const team of ranked) {
     const proposedCount = ranked.filter((t) => t.proposed).length;
     if (proposedCount >= config.target) break;
@@ -166,6 +168,7 @@ export function applyQuotas(ranked: RankedTeam[], config: ShortlistConfigType): 
     if (full) team.quotaNote = `skipped: ${full[0]} maximum reached`;
     else team.proposed = true;
   }
+  const unmet: string[] = [];
   const groups = new Map<string, Limit>();
   for (const team of ranked) for (const [g, l] of groupLimits(team, config)) groups.set(g, l);
   for (const [group, limit] of groups) {
@@ -180,13 +183,17 @@ export function applyQuotas(ranked: RankedTeam[], config: ShortlistConfigType): 
           ([g, l]) => g === group || l.min === null || countIn(ranked, g, config) > l.min,
         );
       });
-      if (!candidate || !removable) break;
+      if (!candidate || !removable) {
+        unmet.push(`${group} minimum ${String(limit.min)} not met`);
+        break;
+      }
       candidate.proposed = true;
       candidate.quotaNote = `added: ${group} minimum`;
       removable.proposed = false;
       removable.quotaNote = `removed to meet ${group} minimum`;
     }
   }
+  return unmet;
 }
 
 function spreadOf(teams: RankedTeam[]): Spread {
@@ -205,7 +212,7 @@ function spreadOf(teams: RankedTeam[]): Spread {
 export function rankTeams(
   reports: StoredReportType[],
   config: ShortlistConfigType,
-): { ranked: RankedTeam[]; unscorable: ReviewItem[] } {
+): { ranked: RankedTeam[]; unscorable: ReviewItem[]; unmetQuotas: string[] } {
   checkBands(config);
   const unscorable: ReviewItem[] = [];
   const scored = reports.filter((r) => {
@@ -235,8 +242,8 @@ export function rankTeams(
     language: t.report.language,
     report: t.report,
   }));
-  applyQuotas(ranked, config);
-  return { ranked, unscorable };
+  const unmetQuotas = applyQuotas(ranked, config);
+  return { ranked, unscorable, unmetQuotas };
 }
 
 export function shortlist(
@@ -244,7 +251,7 @@ export function shortlist(
   importReview: ReviewItem[],
   config: ShortlistConfigType,
 ): ShortlistResult {
-  const { ranked, unscorable } = rankTeams(reports, config);
+  const { ranked, unscorable, unmetQuotas } = rankTeams(reports, config);
   const tiesAtCut = ranked
     .filter((t) => t.unresolvedTie && t.band === 'borderline')
     .map((t) => ({ alias: t.alias, reason: 'unresolved_tie in the borderline band' }));
@@ -252,6 +259,7 @@ export function shortlist(
     ranked,
     needsHumanReview: [...importReview, ...unscorable, ...tiesAtCut],
     spread: { proposed: spreadOf(ranked.filter((t) => t.proposed)), allScored: spreadOf(ranked) },
+    unmetQuotas,
   };
 }
 
@@ -395,7 +403,13 @@ export async function runShortlist(
   );
   const records = result.ranked.map((t) => decisionRecord(t, result.ranked.length, config));
   await saveAtomic(join(folder, 'decision-records.json'), `${JSON.stringify(records, null, 2)}\n`);
-  const summary = { config, spread: result.spread, rubricVersion: rubric.version, run: meta.run };
+  const summary = {
+    config,
+    spread: result.spread,
+    unmetQuotas: result.unmetQuotas,
+    rubricVersion: rubric.version,
+    run: meta.run,
+  };
   await saveAtomic(join(folder, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
   return { folder, result };
 }
