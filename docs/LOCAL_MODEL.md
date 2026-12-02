@@ -11,6 +11,9 @@ below is a starting point to try on synthetic data, not a validated choice. The 
 unproven until the human comparison in [VALIDATION_PLAN.md](VALIDATION_PLAN.md) has been run and
 passed with the chosen model.
 
+Remote providers and request settings (`LLM_TEMPERATURE`, `LLM_JSON_MODE`, `LLM_MAX_TOKENS`):
+[PROVIDERS.md](PROVIDERS.md).
+
 ## Recommended starting point
 
 - **Model:** `qwen2.5:14b-instruct` in Ollama. Chosen because it handles Arabic and English and can

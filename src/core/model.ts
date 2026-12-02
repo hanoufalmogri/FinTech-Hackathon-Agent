@@ -16,12 +16,101 @@ export interface ChatMessage {
   content: string;
 }
 
+/**
+ * OpenAI-compatible chat request. `temperature` and `response_format` are optional because
+ * some providers reject them (Anthropic's compatibility endpoint rejects `json_object` and,
+ * on newer Claude models, a temperature below 1). With default settings the body is
+ * byte-for-byte what earlier versions sent, so existing preview hashes stay valid.
+ */
 export interface ChatRequest {
   model: string;
-  temperature: number;
+  temperature?: number;
   max_tokens: number;
-  response_format: { type: 'json_object' };
+  response_format?: { type: 'json_object' };
   messages: ChatMessage[];
+}
+
+// ---------------------------------------------------------------------------------------
+// Request settings: provider differences, configured through .env
+// ---------------------------------------------------------------------------------------
+
+export interface RequestEnv {
+  /** Unset: 0. Empty: omit the field. Otherwise a number from 0 to 2. */
+  LLM_TEMPERATURE?: string;
+  /** Unset or empty: true. "false" omits response_format. */
+  LLM_JSON_MODE?: string;
+  /** Unset or empty: 5000. Otherwise an integer from 256 to 128000. */
+  LLM_MAX_TOKENS?: string;
+}
+
+export interface RequestSettings {
+  /** null means the field is left out of the request. */
+  temperature: number | null;
+  jsonMode: boolean;
+  maxTokens: number;
+}
+
+/** The defaults used with Ollama; unchanged from earlier versions. */
+export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
+  temperature: 0,
+  jsonMode: true,
+  maxTokens: 5000,
+};
+
+function parseTemperature(value: string | undefined): number | null {
+  if (value === undefined) return DEFAULT_REQUEST_SETTINGS.temperature;
+  if (value.trim() === '') return null;
+  const temperature = Number(value);
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
+    fail('provider_config_invalid', 'LLM_TEMPERATURE must be empty (omit) or a number 0–2');
+  }
+  return temperature;
+}
+
+function parseJsonMode(value: string | undefined): boolean {
+  const text = value?.trim().toLowerCase() ?? '';
+  if (text === '' || text === 'true') return true;
+  if (text === 'false') return false;
+  fail('provider_config_invalid', 'LLM_JSON_MODE must be true or false');
+}
+
+function parseMaxTokens(value: string | undefined): number {
+  const text = value?.trim() ?? '';
+  if (text === '') return DEFAULT_REQUEST_SETTINGS.maxTokens;
+  const maxTokens = Number(text);
+  if (!Number.isInteger(maxTokens) || maxTokens < 256 || maxTokens > 128_000) {
+    fail('provider_config_invalid', 'LLM_MAX_TOKENS must be an integer 256–128000');
+  }
+  return maxTokens;
+}
+
+export function resolveRequestSettings(env: RequestEnv): RequestSettings {
+  return {
+    temperature: parseTemperature(env.LLM_TEMPERATURE),
+    jsonMode: parseJsonMode(env.LLM_JSON_MODE),
+    maxTokens: parseMaxTokens(env.LLM_MAX_TOKENS),
+  };
+}
+
+/** Builds the request in a fixed key order; optional fields are left out, never set to null. */
+export function chatRequest(
+  model: string,
+  messages: ChatMessage[],
+  settings: RequestSettings = DEFAULT_REQUEST_SETTINGS,
+): ChatRequest {
+  return {
+    model,
+    ...(settings.temperature === null ? {} : { temperature: settings.temperature }),
+    max_tokens: settings.maxTokens,
+    ...(settings.jsonMode ? { response_format: { type: 'json_object' as const } } : {}),
+    messages,
+  };
+}
+
+/** Accepts a reply wrapped in a ```json (or bare ```) code fence; returns other text as is. */
+export function stripCodeFence(content: string): string {
+  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(content);
+  return fenced ? fenced[1] : content;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -178,7 +267,7 @@ export async function invoke(
   const { content, usage } = parseContent(text);
   assertPrivate(content, identities, options.baseline.messages[1]?.content ?? '');
   try {
-    return { raw: JSON.parse(content) as unknown, usage };
+    return { raw: JSON.parse(stripCodeFence(content)) as unknown, usage };
   } catch {
     fail('provider_response_invalid', 'Model content is not JSON; no report saved');
   }

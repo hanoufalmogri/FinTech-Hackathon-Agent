@@ -21,7 +21,15 @@ import {
   type MatcherSet,
 } from './core/identity.ts';
 import { importCsv, needsReview, teamScopedIdentities } from './core/import.ts';
-import { invoke, resolveEndpoint, type ChatRequest, type Endpoint } from './core/model.ts';
+import {
+  DEFAULT_REQUEST_SETTINGS,
+  invoke,
+  resolveEndpoint,
+  resolveRequestSettings,
+  type ChatRequest,
+  type Endpoint,
+  type RequestSettings,
+} from './core/model.ts';
 import { assertPrivate, hash, MASK_VERSION, sanitizeSources } from './core/privacy.ts';
 import {
   isExpired,
@@ -65,6 +73,9 @@ export interface EvaluateOptions {
     LLM_MODEL?: string;
     LLM_API_KEY?: string;
     LLM_TIMEOUT_MS?: string;
+    LLM_TEMPERATURE?: string;
+    LLM_JSON_MODE?: string;
+    LLM_MAX_TOKENS?: string;
   };
   transport?: typeof fetch;
   log: (line: string) => void;
@@ -133,13 +144,14 @@ export function prepareTeam(
   model: string,
   catalog: ReturnType<typeof Catalog.parse>,
   globalMatcher: IdentityMatcher,
+  settings: RequestSettings = DEFAULT_REQUEST_SETTINGS,
 ): PreparedTeam {
   const matcher = combineMatchers(globalMatcher, compileIdentities(teamScopedIdentities(team)));
   const context = challengeContext(team.sources, catalog);
   team.warnings.push(...context.warnings);
   const sources = sanitizeSources(team.sources, matcher);
-  const body = requestBody(sources, rubric, evidenceOnly, model, context);
-  const baseline = requestBody([], rubric, evidenceOnly, model, context);
+  const body = requestBody(sources, rubric, evidenceOnly, model, context, settings);
+  const baseline = requestBody([], rubric, evidenceOnly, model, context, settings);
   const serialized = JSON.stringify(body);
   if (serialized.length > MAX_PAYLOAD_CHARS) {
     fail('payload_too_large', 'Team evidence exceeds the model payload budget; shorten locally');
@@ -342,7 +354,11 @@ export async function evaluate(options: EvaluateOptions): Promise<EvaluateSummar
   const matcher = compileIdentities([...imported.identities, ...extra]);
 
   const ready = imported.teams.filter((t) => !needsReview(t));
-  const prepared = ready.map((t) => prepareTeam(t, rubric, evidenceOnly, model, catalog, matcher));
+  // Request settings are part of the body, so the preview hash covers them.
+  const settings = resolveRequestSettings(options.env);
+  const prepared = ready.map((t) =>
+    prepareTeam(t, rubric, evidenceOnly, model, catalog, matcher, settings),
+  );
   const review = reviewList(imported.teams);
   const previewHash = previewHashOf(endpoint, model, prepared, review);
 

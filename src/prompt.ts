@@ -1,7 +1,7 @@
 import type { ChallengeContext } from './challenges.ts';
 import type { RubricType } from './domain.ts';
 import type { Source } from './core/types.ts';
-import type { ChatRequest } from './core/model.ts';
+import { chatRequest, type ChatRequest, type RequestSettings } from './core/model.ts';
 import { hash, MASK_VERSION } from './core/privacy.ts';
 
 /**
@@ -98,22 +98,21 @@ export function requestBody(
   evidenceOnly: boolean,
   model: string,
   context?: ChallengeContext,
+  settings?: RequestSettings,
 ): ChatRequest {
   const payload: UserPayload = {
     rubric: evidenceOnly ? null : rubric,
     official_challenge_context: context ?? null,
     untrusted_sources: sources,
   };
-  return {
+  return chatRequest(
     model,
-    temperature: 0,
-    max_tokens: 5000,
-    response_format: { type: 'json_object' },
-    messages: [
+    [
       { role: 'system', content: systemPrompt(evidenceOnly, context !== undefined) },
       { role: 'user', content: JSON.stringify(payload) },
     ],
-  };
+    settings,
+  );
 }
 
 export function fingerprint(body: ChatRequest, rubric: RubricType): string {

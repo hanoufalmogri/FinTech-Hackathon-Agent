@@ -189,8 +189,13 @@ A model run adds the challenge assessment and, once approved, a 0–4 rating per
 | `LLM_API_KEY`           | none                        | Not needed for Ollama                |
 | `LLM_TIMEOUT_MS`        | `60000`                     | Per model call; local: 180000–600000 |
 | `ALLOW_REMOTE_PROVIDER` | none                        | `yes` allows a non-local endpoint    |
+| `LLM_TEMPERATURE`       | `0`                         | Empty omits it (Claude 4.7+)         |
+| `LLM_JSON_MODE`         | `true`                      | `false` for Anthropic                |
+| `LLM_MAX_TOKENS`        | `5000`                      | `16000` for Claude 5 models          |
 | `DATA_DIR`              | `data`                      | Folder for run data                  |
 | `RETENTION_DAYS`        | none                        | Days kept, 1–365; required           |
+
+Remote providers such as Anthropic: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
 Config files:
 
@@ -226,6 +231,7 @@ Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 - [Shortlist](docs/SHORTLIST.md): ranking, ties, bands, quotas.
 - [Privacy](docs/PRIVACY.md): data use, masking, retention.
 - [Local model](docs/LOCAL_MODEL.md): model choice, hardware, timing.
+- [Providers](docs/PROVIDERS.md): request settings and the Anthropic setup.
 - [Architecture](docs/ARCHITECTURE.md): code layout.
 - [Validation plan](docs/VALIDATION_PLAN.md): steps before real use.
 - [Roadmap](docs/ROADMAP.md): evaluation plan.
