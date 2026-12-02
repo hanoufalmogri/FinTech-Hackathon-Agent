@@ -14,6 +14,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { UNCLEAR_RELEVANCE_REASON } from './challenges.ts';
 import { fail } from './core/errors.ts';
 import { csvTable, load, loadMetadata, privateDir, saveAtomic } from './core/reports.ts';
 import { Rubric, type RubricType } from './domain.ts';
@@ -217,7 +218,11 @@ export function rankTeams(
   const unscorable: ReviewItem[] = [];
   const scored = reports.filter((r) => {
     if (r.mode === 'scored' && r.score !== null && r.criterionScores) return true;
-    unscorable.push({ alias: r.team, reason: 'not_scorable: a required criterion is unassessed' });
+    const unclear = r.assessment.challengeFit?.status === 'needs_clarification';
+    const reason = unclear
+      ? UNCLEAR_RELEVANCE_REASON
+      : 'not_scorable: a required criterion is unassessed';
+    unscorable.push({ alias: r.team, reason });
     return false;
   });
   const teams = scored

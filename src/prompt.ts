@@ -8,7 +8,7 @@ import { hash, MASK_VERSION } from './core/privacy.ts';
  * Bump this whenever any text below changes. tests/prompt.test.ts pins the SHA-256 of
  * every prompt variant, so an unversioned edit fails the test suite.
  */
-export const PROMPT_VERSION = 'team-review-v2';
+export const PROMPT_VERSION = 'team-review-v3';
 
 const ROLE = [
   'You assist organizers reviewing hackathon team applications.',
@@ -67,6 +67,8 @@ const CHALLENGE_RULES = [
     'null for insufficient evidence), support (brief evidence-to-anchor explanation), ' +
     'missing (array), contradictions (array).',
   'Null ratings require a missing-evidence explanation.',
+  'If challengeFit.status is needs_clarification, the problem rating MUST be null with a ' +
+    'missing-evidence explanation.',
   'Explain substantive support, not just keywords; do not expose private reasoning.',
   'A quoted passage can support more than one distinct dimension only with a distinct ' +
     'justification.',

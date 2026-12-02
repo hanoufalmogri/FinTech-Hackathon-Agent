@@ -10,21 +10,34 @@ import { catalog, draftRubric, fixtureCsv, LOOPBACK, mockTransport } from './hel
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-// SHA-256 of the system prompt as it was before the refactor (one-line template string).
-// Changing any prompt text must bump PROMPT_VERSION and update these hashes together.
+// SHA-256 of each system prompt variant for team-review-v3. Changing any prompt text must
+// bump PROMPT_VERSION and update these hashes together. v3 added one sentence to the
+// official-challenge rules (unclear fit => null relevance), so only the "+context" variants
+// differ from v2; the other two are still byte-identical to the original prompt.
 const PINNED: Record<string, string> = {
-  'evidence-only+context': 'd4e09b56c18974c1517a2ee5ff1d36ad852688e06016db36dcb42a70dae91399',
+  'evidence-only+context': 'd03e43eba4441ffbefd6bef7b5f0721b73c94f6172cec61952dd6a711b559b23',
   'evidence-only': '865728dbd98111a4a5d888b1db2e028eda20a52abc2837fbabf82262e9e3e756',
-  'rated+context': '4e25843b8383f1ff1da2aa950f3c5b268a069b549912bcf7ecaf5b1081b54738',
+  'rated+context': '2e4f615837834883bda827659afd9404e16e05c6b02a500a5383542f16fdca34',
   rated: '066f8bf174de83fdc19028685bb8adbe9f4a3dcee2c113ab0f2ac838a79f05c8',
 };
 
-test('system prompt text is byte-identical to the pre-refactor prompt', () => {
-  assert.equal(PROMPT_VERSION, 'team-review-v2');
+test('system prompt text matches the pinned hashes for its version', () => {
+  assert.equal(PROMPT_VERSION, 'team-review-v3');
   assert.equal(sha(systemPrompt(true, true)), PINNED['evidence-only+context']);
   assert.equal(sha(systemPrompt(true, false)), PINNED['evidence-only']);
   assert.equal(sha(systemPrompt(false, true)), PINNED['rated+context']);
   assert.equal(sha(systemPrompt(false, false)), PINNED.rated);
+});
+
+test('the prompt states the unclear-fit rule for the relevance criterion', () => {
+  for (const evidenceOnly of [true, false]) {
+    assert.ok(
+      systemPrompt(evidenceOnly, true).includes(
+        'If challengeFit.status is needs_clarification, the problem rating MUST be null with a ' +
+          'missing-evidence explanation.',
+      ),
+    );
+  }
 });
 
 function build(): { hash: string; body: ReturnType<typeof requestBody> } {

@@ -9,6 +9,7 @@ import { basename, join, resolve } from 'node:path';
 import {
   Catalog,
   challengeContext,
+  normaliseRelevance,
   validateGrounding,
   type ChallengeContext,
 } from './challenges.ts';
@@ -266,8 +267,12 @@ async function evaluateTeam(ctx: RunContext, p: PreparedTeam): Promise<StoredRep
   const started = performance.now();
   const demo = ctx.options.mode === 'demo';
   const { raw, tokens } = await assess(ctx, p);
-  const assessment = validateReport(raw, p.sources, ctx.rubric, ctx.evidenceOnly || demo);
+  const validated = validateReport(raw, p.sources, ctx.rubric, ctx.evidenceOnly || demo);
+  const { report: assessment, warning } = demo
+    ? { report: validated, warning: null }
+    : normaliseRelevance(validated);
   if (!demo) validateGrounding(assessment, p.sources, ctx.rubric, p.context);
+  const warnings = warning ? [...p.team.warnings, warning] : p.team.warnings;
   assertPrivate(JSON.stringify(assessment), p.matcher, JSON.stringify(p.baseline));
   const mode = demo ? 'demo' : ctx.evidenceOnly ? 'evidence-only' : 'scored';
   return {
@@ -283,7 +288,7 @@ async function evaluateTeam(ctx: RunContext, p: PreparedTeam): Promise<StoredRep
     track: p.context.selectedTrack,
     primaryChallenge: p.context.primary,
     language: p.team.language,
-    warnings: p.team.warnings,
+    warnings,
     humanReviewRequired: true,
     model: ctx.model,
     provider: demo || !ctx.endpoint ? null : new URL(ctx.endpoint.baseUrl).origin,

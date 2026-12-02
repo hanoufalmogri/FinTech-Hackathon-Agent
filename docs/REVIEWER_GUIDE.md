@@ -60,6 +60,8 @@ These teams were not scored by the tool. Each comes with a reason, for example:
 - `missing_required_answer` — a required question is empty (the field is named).
 - `conflicting_team_fields` — the export shows different team answers on different member rows.
 - `not_scorable` — the model could not assess a required criterion.
+- `idea too unclear to judge challenge relevance` — the idea does not say enough to tell whether it
+  fits the chosen challenge. Read the idea and decide, or ask the team.
 - `unresolved_tie in the borderline band` — two teams are exactly level near the cut.
 
 Look at each one yourself. Nobody on this list is cut by the tool.

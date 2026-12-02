@@ -177,6 +177,41 @@ function checkRating(rating: RatingType, rubric: RubricType): void {
   }
 }
 
+/** Shown to reviewers and used as the shortlist's human-review reason. */
+export const UNCLEAR_RELEVANCE_REASON = 'idea too unclear to judge challenge relevance';
+
+/**
+ * Repairs one known model slip: challenge fit "needs_clarification" together with a numeric
+ * relevance ("problem") rating. The rating is set to null with a missing-evidence note, so the
+ * team goes to human review instead of failing. Every other inconsistency is left for
+ * validateGrounding() to reject. Returns the report unchanged when there is nothing to repair.
+ */
+export function normaliseRelevance(report: Assessment): {
+  report: Assessment;
+  warning: string | null;
+} {
+  const unclear = report.challengeFit?.status === 'needs_clarification';
+  const slipped = report.ratings.some((r) => r.criterion === 'problem' && r.rating !== null);
+  if (!unclear || !slipped) return { report, warning: null };
+  const ratings = report.ratings.map((r) =>
+    r.criterion !== 'problem' || r.rating === null
+      ? r
+      : {
+          ...r,
+          rating: null,
+          anchor: null,
+          evidenceIds: [],
+          missing: [...(r.missing ?? []), `The ${UNCLEAR_RELEVANCE_REASON}.`].slice(-10),
+        },
+  );
+  return {
+    report: { ...report, ratings },
+    warning:
+      `Challenge relevance not rated: ${UNCLEAR_RELEVANCE_REASON}. The model returned a ` +
+      'numeric relevance rating with an unclear challenge fit; it was removed. Human review.',
+  };
+}
+
 /** Checks the report against the official catalog and the rubric's anchors. */
 export function validateGrounding(
   report: Assessment,
