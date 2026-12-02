@@ -1,0 +1,14 @@
+{
+  "version": "shortlist-draft-v1",
+  "target": 200,
+  "bands": {
+    "clearlyIn": null,
+    "borderline": null
+  },
+  "tieBreakOrder": [],
+  "quotas": {
+    "tracks": {},
+    "challenges": {}
+  },
+  "weightRanges": {}
+}
