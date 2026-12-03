@@ -29,8 +29,23 @@ test('every export column is classified exactly once', () => {
   assert.equal(lists.length, new Set(lists).size);
   assert.deepEqual([...lists].sort(), [...EXPORT_HEADER].sort());
   for (const column of EXPORT_HEADER) assert.ok(fieldUse(column));
-  assert.equal(EXPORT_HEADER.length, 41);
+  assert.equal(EXPORT_HEADER.length, 42); // 41 + job_title (questions v4)
   assert.ok(!(EXPORT_HEADER as readonly string[]).includes('profile_complete'));
+});
+
+test('questions v4: required answers are team_idea, responsibility and best_project', () => {
+  assert.deepEqual([...REQUIRED_TEAM_ANSWERS], ['team_idea']);
+  assert.deepEqual([...REQUIRED_MEMBER_ANSWERS], ['responsibility', 'best_project']);
+  for (const field of [
+    'prototype_plan',
+    'challenge_2',
+    'team_role',
+    'employer',
+    'job_title',
+    'skills',
+  ] as const) {
+    assert.ok((OPTIONAL_ANSWERS as readonly string[]).includes(field), field);
+  }
 });
 
 test('required and optional answers are disjoint evidence fields', () => {
@@ -41,7 +56,7 @@ test('required and optional answers are disjoint evidence fields', () => {
     );
   }
   for (const field of [...REQUIRED_MEMBER_ANSWERS, ...REQUIRED_TEAM_ANSWERS]) {
-    assert.ok(evidence.includes(field) || field === 'team_name', field);
+    assert.ok(evidence.includes(field), field);
   }
 });
 
@@ -85,10 +100,22 @@ test('a missing required column fails; an empty required answer flags the team',
   ]);
 });
 
-test('the shipped rubric is the approved v1-2026-12 with the agreed weights', () => {
+test('the shipped rubric is the approved v2-2026-12 with the agreed weights', () => {
   assert.equal(shippedRubric.approved, true);
-  assert.equal(shippedRubric.version, 'v1-2026-12');
+  assert.equal(shippedRubric.version, 'v2-2026-12');
   const weights = Object.fromEntries(shippedRubric.criteria.map((c) => [c.id, c.weight]));
+  const feasibility = shippedRubric.criteria.find((c) => c.id === 'feasibility');
+  assert.equal(feasibility?.label, 'Feasibility of the idea');
+  for (const c of shippedRubric.criteria) {
+    // prototype_plan is no longer asked: it may appear only as an optional extra source.
+    if (c.definition.includes('prototype_plan')) {
+      assert.match(c.definition, /team_idea, plus prototype_plan when present/u, c.id);
+    }
+    assert.ok(
+      c.anchors.every((a) => !a.includes('prototype_plan')),
+      c.id,
+    );
+  }
   assert.deepEqual(weights, {
     execution: 15,
     problem: 30,

@@ -33,6 +33,7 @@ export const EXPORT_HEADER = [
   'university',
   'major',
   'employer',
+  'job_title',
   'years_of_experience',
   'team_role',
   'responsibility',
@@ -67,6 +68,7 @@ export const TEAM_EVIDENCE_FIELDS = [
 /** Member-level answers sent to the model (after masking). */
 export const MEMBER_EVIDENCE_FIELDS = [
   'team_role',
+  'job_title',
   'responsibility',
   'skills',
   'best_project',
@@ -119,35 +121,34 @@ export const NEVER_USED_FIELDS = [
 ] as const satisfies readonly ExportColumn[];
 
 /**
- * There is one application form. Every evidence question on it is required except the
- * optional ones below. An empty required answer is a data error: the team goes to human
- * review and is never scored as "not enough evidence".
- * ASSUMPTION: confirm this list against the final form before registration opens.
+ * Answers a team must give to be evaluated (questions version 4). An empty required answer is a
+ * data error: the team goes to human review and is never scored as "not enough evidence".
  */
-export const REQUIRED_TEAM_ANSWERS = [
-  'team_name',
-  'track',
-  'challenge_1',
-  'team_idea',
-  'prototype_plan',
-] as const satisfies readonly ExportColumn[];
+export const REQUIRED_TEAM_ANSWERS = ['team_idea'] as const satisfies readonly ExportColumn[];
 
 export const REQUIRED_MEMBER_ANSWERS = [
-  'team_role',
   'responsibility',
-  'skills',
   'best_project',
-  'hackathon_experience',
-  'fintech_experience',
 ] as const satisfies readonly ExportColumn[];
 
-/** Optional on the form. Empty values are never a penalty and never sent as "missing". */
+/**
+ * Optional or no longer asked. Empty values are never a review flag, never a penalty, and add
+ * no source. `prototype_plan` is no longer asked (v4) but is still used when an older row has it.
+ */
 export const OPTIONAL_ANSWERS = [
+  'prototype_plan',
   'worked_together_details',
   'profile_urls',
   'team_file',
   'challenge_2',
+  'team_role',
+  'job_title',
+  'employer',
+  'skills',
 ] as const satisfies readonly ExportColumn[];
+
+/** Columns that older exports may not have at all (added in questions version 4). */
+export const OPTIONAL_COLUMNS = ['job_title'] as const satisfies readonly ExportColumn[];
 
 /** Team fields that must be identical on every member row of a team. */
 export const REPEATED_TEAM_FIELDS = [
@@ -187,4 +188,4 @@ export const REQUIRED_COLUMNS: readonly ExportColumn[] = [
   ...MEMBER_EVIDENCE_FIELDS,
   ...MASK_ONLY_FIELDS,
   ...LOCAL_CHECK_FIELDS,
-];
+].filter((column) => !(OPTIONAL_COLUMNS as readonly string[]).includes(column));

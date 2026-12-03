@@ -5,7 +5,7 @@ organisers make the final list.
 
 ## When it runs
 
-- Only when the run's rubric has `approved: true`. The shipped rubric `v1-2026-12` is approved; an
+- Only when the run's rubric has `approved: true`. The shipped rubric `v2-2026-12` is approved; an
   unapproved rubric is refused.
 - Only when the band sizes in `config/shortlist.json` are set. The shipped file leaves them `null`
   for the organisers to set.

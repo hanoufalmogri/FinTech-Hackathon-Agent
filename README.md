@@ -32,7 +32,7 @@ Registration (13–26 Dec) ─► this tool: review & shortlist ~200 teams (27 D
 
 ## Status
 
-- Rubric `v1-2026-12` approved by the organisers and Barq.
+- Rubric `v2-2026-12` approved by the organisers and Barq.
 - Before real use, the agent is compared with organisers' ratings on the first real applications
   ([validation plan](docs/VALIDATION_PLAN.md)).
 
@@ -44,7 +44,7 @@ Each criterion is rated 0–4 against written anchors. Score = sum of weight × 
 | Criterion                     | Weight | What it looks at                                     |
 | ----------------------------- | -----: | ---------------------------------------------------- |
 | Track and challenge relevance |     30 | How directly the idea addresses the chosen challenge |
-| Prototype feasibility         |     20 | A manageable deliverable and a way to test it        |
+| Feasibility of the idea       |     20 | A focused first version buildable in the hackathon   |
 | Data and AI approach          |     20 | A suitable AI task using public or synthetic data    |
 | Demonstrated execution        |     15 | Each member's own contribution to past work          |
 | Team coverage                 |     15 | Roles, responsibilities and skills for the work      |
@@ -138,14 +138,19 @@ CVs and GitHub READMEs are optional ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 
 | Use                      | Columns                                                         |
 | ------------------------ | --------------------------------------------------------------- |
-| Team evidence            | `team_idea`, `prototype_plan`, `worked_together_details`        |
+| Team evidence            | `team_idea`, `worked_together_details`, `prototype_plan`¹       |
 | Challenge choice         | `track`, `challenge_1`, `challenge_2`                           |
-| Member evidence          | `team_role`, `responsibility`, `skills`, `best_project`         |
-|                          | `hackathon_experience`, `fintech_experience`                    |
+| Member evidence          | `responsibility`, `best_project`, `team_role`, `job_title`      |
+|                          | `skills`, `hackathon_experience`, `fintech_experience`          |
 | Masking only, never sent | `name_ar`, `name_en`, `email`, `mobile`, `city`, `university`   |
 |                          | `employer`, `team_name`, `profile_urls`                         |
 | Local checks, never sent | `team_code`, `team_size`, `members_registered`, `team_complete` |
 |                          | `is_leader`                                                     |
+
+¹ No longer asked (questions version 4); used only when an older row has it.
+
+Required for a team to be evaluated: `team_idea`, and each member's `responsibility` and
+`best_project`. Everything else may be empty without a penalty.
 
 All other columns are ignored ([docs/PRIVACY.md](docs/PRIVACY.md)).
 

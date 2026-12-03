@@ -57,7 +57,9 @@ Also not negatives:
 These teams were not scored by the tool. Each comes with a reason, for example:
 
 - `incomplete_team` — fewer members registered than the team size, or the team is marked incomplete.
-- `missing_required_answer` — a required question is empty (the field is named).
+- `missing_required_answer` — the idea (`team_idea`), or a member's `responsibility` or
+  `best_project`, is empty (the field is named). An empty prototype plan is never a reason: that
+  question is no longer asked.
 - `conflicting_team_fields` — the export shows different team answers on different member rows.
 - `not_scorable` — the model could not assess a required criterion.
 - `idea too unclear to judge challenge relevance` — the idea does not say enough to tell whether it

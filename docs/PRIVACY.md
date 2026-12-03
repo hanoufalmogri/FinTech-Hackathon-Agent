@@ -25,7 +25,7 @@ Team answers:
 <!-- fields:team-evidence -->
 
 - `team_idea`
-- `prototype_plan`
+- `prototype_plan` (no longer asked; used when an older row has it)
 - `worked_together_details` (optional; empty is not a penalty)
 - `track`
 - `challenge_1`
@@ -37,7 +37,8 @@ Each member's answers, labelled `MEMBER-01`, `MEMBER-02`, …:
 
 <!-- fields:member-evidence -->
 
-- `team_role`
+- `team_role` (optional)
+- `job_title` (optional; questions version 4)
 - `responsibility`
 - `skills`
 - `best_project`

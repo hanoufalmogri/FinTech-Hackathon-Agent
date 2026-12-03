@@ -19,6 +19,12 @@ reason (`incomplete_team`, `missing_required_answer`, `conflicting_team_fields`,
 `member_rows_mismatch`, `invalid_member_counts`, `unrecognised_team_complete`). Structural problems
 (wrong header, duplicate member email, a member without any name) stop the whole import.
 
+Required answers (questions version 4): `team_idea`, and each member's `responsibility` and
+`best_project`. Everything else may be empty without a review flag or penalty. `prototype_plan` is
+no longer asked; it is used as evidence only when an older row has it. `job_title` is optional
+member evidence (older exports without the column still import), and the skill code `arabic_nlp` is
+read as `llm`.
+
 ## 1. Configure
 
 ```sh

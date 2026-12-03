@@ -1,5 +1,5 @@
 {
-  "version": "v1-2026-12",
+  "version": "v2-2026-12",
   "approved": true,
   "criteria": [
     {
@@ -18,7 +18,7 @@
     {
       "id": "problem",
       "label": "Track and challenge relevance",
-      "definition": "How directly the proposed idea (team_idea, prototype_plan) addresses the selected official challenge and intended user problem; no reward for keyword overlap or technical complexity.",
+      "definition": "How directly the proposed idea (team_idea, plus prototype_plan when present) addresses the selected official challenge and intended user problem; no reward for keyword overlap or technical complexity.",
       "weight": 30,
       "anchors": [
         "The proposal clearly addresses an unrelated problem.",
@@ -30,21 +30,21 @@
     },
     {
       "id": "feasibility",
-      "label": "Prototype feasibility",
-      "definition": "A manageable planned deliverable and testing approach in prototype_plan, not past achievements.",
+      "label": "Feasibility of the idea",
+      "definition": "How realistic it is to build a working first version of the proposed idea within the hackathon (a few days, a small team, public or synthetic data), judged from team_idea, plus prototype_plan when present. Rate the scope and clarity of what would be built, not the team's past achievements.",
       "weight": 20,
       "anchors": [
-        "Plan explicitly depends on unavailable resources with no alternative.",
-        "Deliverable is described but very broad.",
-        "A bounded prototype function is described.",
-        "Bounded deliverable, dependencies and a concrete test are described.",
-        "A focused deliverable includes test criteria and a fallback for key risks."
+        "The idea explicitly depends on something unavailable in the hackathon (real customer data, production systems, partners' internal access) with no alternative.",
+        "The idea is so broad or vague that no buildable first version can be identified.",
+        "A buildable first version can be inferred, but its scope is unclear or too large for the hackathon.",
+        "The idea describes a focused, buildable core (one main user and one main function) that fits the hackathon.",
+        "A focused, buildable core with a clear way to show it works (a measurable result or a simple test with users)."
       ]
     },
     {
       "id": "data_ai",
       "label": "Data and AI approach",
-      "definition": "A suitable AI task and a public or synthetic data plan, as described in team_idea and prototype_plan. The form has no separate data question, so judge only what these answers say.",
+      "definition": "A suitable AI task and a public or synthetic data plan, as described in team_idea, plus prototype_plan when present. The form has no separate data question, so judge only what these answers say.",
       "weight": 20,
       "anchors": [
         "Approach explicitly requires prohibited customer data with no alternative.",
@@ -57,7 +57,7 @@
     {
       "id": "coverage",
       "label": "Team coverage",
-      "definition": "Members' stated roles (team_role), responsibilities (responsibility) and skills relative to the proposed work. Team size alone earns nothing.",
+      "definition": "Members' stated roles (team_role or job_title, when given), responsibilities (responsibility) and skills relative to the proposed work. Team size alone earns nothing.",
       "weight": 15,
       "anchors": [
         "Stated responsibilities explicitly leave essential work unassigned without a plan.",

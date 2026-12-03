@@ -8,7 +8,7 @@ import { hash, MASK_VERSION } from './core/privacy.ts';
  * Bump this whenever any text below changes. tests/prompt.test.ts pins the SHA-256 of
  * every prompt variant, so an unversioned edit fails the test suite.
  */
-export const PROMPT_VERSION = 'team-review-v3';
+export const PROMPT_VERSION = 'team-review-v4';
 
 const ROLE = [
   'You assist organizers reviewing hackathon team applications.',
@@ -28,6 +28,8 @@ const EVIDENCE_RULES = [
   'Never invent authorship, outcomes or quotes.',
   'Do not double-count the same achievement across sources.',
   'Missing evidence is null, never zero.',
+  'The team was not asked for a prototype plan, so a missing prototype_plan is never evidence ' +
+    'against the team; judge feasibility from team_idea, plus prototype_plan when present.',
 ];
 
 const OUTPUT_FORMAT = [

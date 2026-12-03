@@ -48,8 +48,9 @@ in-person-phase agent must not reuse its scores.
 
 ## Rubric
 
-Approved rubric `v1-2026-12` in `config/rubric.json`: challenge relevance (30), prototype
-feasibility (20), data and AI approach (20), demonstrated execution (15) and team coverage (15).
-Each has five behavioural anchors (0–4). Prior collaboration is context, not a requirement.
-Education prestige, writing polish, team size and optional attachments are not criteria. Publish the
-criteria to applicants before use.
+Approved rubric `v2-2026-12` in `config/rubric.json`: challenge relevance (30), feasibility of the
+idea (20), data and AI approach (20), demonstrated execution (15) and team coverage (15). Since
+questions version 4 the form no longer asks for a prototype plan, so feasibility is judged from
+`team_idea`, plus `prototype_plan` when an older row has it. Each has five behavioural anchors
+(0–4). Prior collaboration is context, not a requirement. Education prestige, writing polish, team
+size and optional attachments are not criteria. Publish the criteria to applicants before use.

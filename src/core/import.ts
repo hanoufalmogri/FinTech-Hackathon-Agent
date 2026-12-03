@@ -106,6 +106,13 @@ function checkHeader(header: string[]): string[] {
     : [];
 }
 
+/** Skill codes renamed on the form (questions version 4). */
+const RENAMED_SKILLS: readonly [RegExp, string][] = [[/\barabic_nlp\b/giu, 'llm']];
+
+function renameSkills(value: string): string {
+  return RENAMED_SKILLS.reduce((text, [pattern, name]) => text.replace(pattern, name), value);
+}
+
 /** Removes the spreadsheet formula guard the website adds ('=…, '+…, '-…, '@…). */
 function unescapeCell(value: string): string {
   return value.replace(/^'(?=[=+\-@\t\r])/u, '').trim();
@@ -132,7 +139,8 @@ function parseRows(text: string): { rows: ExportRow[]; warnings: string[] } {
   const rows = records.map((record) => {
     const row = {} as ExportRow;
     for (const column of EXPORT_HEADER) {
-      const value = unescapeCell(record[column] ?? '');
+      const cell = unescapeCell(record[column] ?? '');
+      const value = column === 'skills' ? renameSkills(cell) : cell;
       if (value.length > MAX_FIELD) fail('field_too_long', 'A field exceeds 18,000 characters.');
       row[column] = value;
     }
